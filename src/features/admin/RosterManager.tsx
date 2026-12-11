@@ -1,0 +1,854 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Plus,
+  Search,
+  Settings2,
+  ShieldAlert,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react'
+import { TeamBadge } from '../../components/ui/TeamBadge'
+import { useChampionship } from '../../context/ChampionshipContext'
+import type { Athlete, MemberRole, RegistrationSource } from '../../types/domain'
+import {
+  buildTeamMap,
+  computeDiscipline,
+  computeTopScorers,
+} from '../../utils/tournamentEngine'
+
+type RosterFilter = 'all' | 'athlete' | 'staff' | 'suspended'
+
+const SOURCE_LABELS: Record<RegistrationSource, string> = {
+  boletim_16: 'Boletim 16',
+  pre_tournament: 'Pré-campeonato',
+  mid_tournament: 'Inscrito em andamento',
+  match_scoresheet: 'Inscrito na súmula',
+}
+
+const SOURCE_BADGE_CLASSES: Record<RegistrationSource, string> = {
+  boletim_16: 'bg-subtle text-ink-muted',
+  pre_tournament: 'bg-pitch-50 text-pitch-800 border border-pitch-100',
+  mid_tournament: 'bg-gold-100 text-gold-800',
+  match_scoresheet: 'bg-pitch-100 text-pitch-900',
+}
+
+export function RosterManager() {
+  const {
+    activeDataset,
+    addAthlete,
+    updateAthlete,
+    removeAthlete,
+    addTeamToGroup,
+    updateGroupConfig,
+    notify,
+  } = useChampionship()
+
+  const { championship, teams, athletes } = activeDataset
+
+  const [selectedTeamId, setSelectedTeamId] = useState<string>(teams[0]?.id ?? 'all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [roleFilter, setRoleFilter] = useState<RosterFilter>('all')
+
+  // Quick-add form state
+  const [addTargetTeamId, setAddTargetTeamId] = useState<string>(teams[0]?.id ?? '')
+  const [newName, setNewName] = useState('')
+  const [newShirt, setNewShirt] = useState('')
+  const [newPosition, setNewPosition] = useState('')
+  const [newRole, setNewRole] = useState<MemberRole>('athlete')
+
+  // Inline edit state
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editShirt, setEditShirt] = useState('')
+  const [editPosition, setEditPosition] = useState('')
+  const [editRole, setEditRole] = useState<MemberRole>('athlete')
+
+  // Inline delete confirmation
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+
+  // Group rules & new team panel
+  const [showGroupTools, setShowGroupTools] = useState(false)
+  const [newTeamGroupId, setNewTeamGroupId] = useState<string>(championship.groups[0]?.id ?? '')
+  const [newTeamName, setNewTeamName] = useState('')
+  const [newTeamShort, setNewTeamShort] = useState('')
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null)
+  const [groupDraftName, setGroupDraftName] = useState('')
+  const [groupDraftQualifiers, setGroupDraftQualifiers] = useState(1)
+
+  const teamMap = useMemo(() => buildTeamMap(teams), [teams])
+
+  const effectiveSelectedTeamId = useMemo(() => {
+    if (selectedTeamId === 'all') return 'all'
+    if (teams.some((t) => t.id === selectedTeamId)) return selectedTeamId
+    return teams[0]?.id ?? 'all'
+  }, [selectedTeamId, teams])
+
+  const effectiveAddTeamId = useMemo(() => {
+    if (effectiveSelectedTeamId !== 'all') return effectiveSelectedTeamId
+    if (teams.some((t) => t.id === addTargetTeamId)) return addTargetTeamId
+    return teams[0]?.id ?? ''
+  }, [effectiveSelectedTeamId, addTargetTeamId, teams])
+
+  const effectiveNewTeamGroupId = useMemo(() => {
+    if (championship.groups.some((g) => g.id === newTeamGroupId)) return newTeamGroupId
+    return championship.groups[0]?.id ?? ''
+  }, [championship.groups, newTeamGroupId])
+
+  const goalsByAthlete = useMemo(() => {
+    const { scorers } = computeTopScorers(activeDataset)
+    return new Map(scorers.map((row) => [row.athlete.id, row.goals]))
+  }, [activeDataset])
+
+  const disciplineByAthlete = useMemo(() => {
+    const rows = computeDiscipline(activeDataset)
+    return new Map(rows.map((row) => [row.athlete.id, row]))
+  }, [activeDataset])
+
+  const athleteCountByTeam = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const a of athletes) {
+      counts.set(a.teamId, (counts.get(a.teamId) ?? 0) + 1)
+    }
+    return counts
+  }, [athletes])
+
+  const filteredAthletes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return athletes
+      .filter((ath) => {
+        if (effectiveSelectedTeamId !== 'all' && ath.teamId !== effectiveSelectedTeamId) {
+          return false
+        }
+        if (roleFilter === 'athlete' && ath.role !== 'athlete') return false
+        if (roleFilter === 'staff' && ath.role !== 'staff') return false
+        if (roleFilter === 'suspended') {
+          const disc = disciplineByAthlete.get(ath.id)
+          if (!disc?.isSuspended) return false
+        }
+        if (q) {
+          const teamName = teamMap.get(ath.teamId)?.name.toLowerCase() ?? ''
+          const matchesName = ath.name.toLowerCase().includes(q)
+          const matchesNumber = ath.shirtNumber !== undefined && String(ath.shirtNumber).includes(q)
+          const matchesPosition = (ath.position ?? '').toLowerCase().includes(q)
+          const matchesTeam = teamName.includes(q)
+          if (!matchesName && !matchesNumber && !matchesPosition && !matchesTeam) return false
+        }
+        return true
+      })
+      .sort((a, b) => {
+        if (a.role !== b.role) return a.role === 'athlete' ? -1 : 1
+        return a.name.localeCompare(b.name, 'pt-BR')
+      })
+  }, [athletes, effectiveSelectedTeamId, roleFilter, searchQuery, disciplineByAthlete, teamMap])
+
+  const suspendedCount = useMemo(() => {
+    return athletes.filter((a) => {
+      if (effectiveSelectedTeamId !== 'all' && a.teamId !== effectiveSelectedTeamId) return false
+      return disciplineByAthlete.get(a.id)?.isSuspended ?? false
+    }).length
+  }, [athletes, effectiveSelectedTeamId, disciplineByAthlete])
+
+  const handleQuickAdd = (event: FormEvent) => {
+    event.preventDefault()
+    if (!newName.trim()) {
+      notify('Informe o nome completo do atleta ou integrante.', 'error')
+      return
+    }
+    if (!effectiveAddTeamId) {
+      notify('Selecione uma equipe para realizar a inscrição.', 'error')
+      return
+    }
+
+    const parsedShirt = newShirt.trim() ? Number.parseInt(newShirt.trim(), 10) : undefined
+    addAthlete({
+      championshipId: championship.id,
+      teamId: effectiveAddTeamId,
+      name: newName.trim(),
+      role: newRole,
+      shirtNumber: parsedShirt !== undefined && !Number.isNaN(parsedShirt) ? parsedShirt : undefined,
+      position: newPosition.trim() || undefined,
+      registrationSource: 'mid_tournament',
+    })
+
+    setNewName('')
+    setNewShirt('')
+    setNewPosition('')
+    setNewRole('athlete')
+  }
+
+  const startEdit = (ath: Athlete) => {
+    setEditingId(ath.id)
+    setEditName(ath.name)
+    setEditShirt(ath.shirtNumber !== undefined ? String(ath.shirtNumber) : '')
+    setEditPosition(ath.position ?? '')
+    setEditRole(ath.role)
+    setConfirmDeleteId(null)
+  }
+
+  const saveEdit = (athleteId: string) => {
+    if (!editName.trim()) {
+      notify('O nome não pode ficar em branco.', 'error')
+      return
+    }
+    const parsedShirt = editShirt.trim() ? Number.parseInt(editShirt.trim(), 10) : undefined
+    updateAthlete(championship.id, athleteId, {
+      name: editName.trim(),
+      shirtNumber: parsedShirt !== undefined && !Number.isNaN(parsedShirt) ? parsedShirt : undefined,
+      position: editPosition.trim() || undefined,
+      role: editRole,
+    })
+    setEditingId(null)
+  }
+
+  const handleAddTeam = (event: FormEvent) => {
+    event.preventDefault()
+    if (!newTeamName.trim() || !effectiveNewTeamGroupId) {
+      notify('Informe o nome da equipe e o grupo de destino.', 'error')
+      return
+    }
+    const created = addTeamToGroup(
+      championship.id,
+      effectiveNewTeamGroupId,
+      newTeamName.trim(),
+      newTeamShort.trim() || undefined,
+    )
+    setSelectedTeamId(created.id)
+    setAddTargetTeamId(created.id)
+    setNewTeamName('')
+    setNewTeamShort('')
+  }
+
+  const startEditGroup = (groupId: string, name: string, qualifiersCount: number) => {
+    setEditingGroupId(groupId)
+    setGroupDraftName(name)
+    setGroupDraftQualifiers(qualifiersCount)
+  }
+
+  const saveEditGroup = (groupId: string, teamCount: number) => {
+    if (!groupDraftName.trim()) return
+    const safeQualifiers = Math.max(1, Math.min(Math.max(1, teamCount), groupDraftQualifiers || 1))
+    updateGroupConfig(championship.id, groupId, {
+      name: groupDraftName.trim(),
+      qualifiersCount: safeQualifiers,
+      eliminatedCount: Math.max(0, teamCount - safeQualifiers),
+    })
+    setEditingGroupId(null)
+  }
+
+  const selectedTeamObj =
+    effectiveSelectedTeamId !== 'all' ? teamMap.get(effectiveSelectedTeamId) : undefined
+
+  return (
+    <div className="space-y-5">
+      {/* Team Selector */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-bold text-ink">Inscrição contínua de atletas e elencos</h2>
+            <p className="text-xs text-ink-muted">
+              Inscreva atletas ou membros da comissão técnica a qualquer momento do campeonato.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowGroupTools((prev) => !prev)}
+            className="ui-press inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-pitch-700 hover:text-pitch-800"
+          >
+            <Settings2 className="h-4 w-4 text-pitch-700" />
+            Equipes e regras dos grupos
+            {showGroupTools ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        {/* Collapsible: Add team to group + edit group rules */}
+        {showGroupTools && (
+          <div className="mt-4 space-y-4 rounded-xl border border-border bg-surface p-4">
+            <form onSubmit={handleAddTeam} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-12">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-pitch-800">
+                  Adicionar nova equipe a um grupo existente
+                </h3>
+              </div>
+              <label className="block sm:col-span-3">
+                <span className="mb-1 block text-xs font-semibold text-ink-muted">Grupo</span>
+                <select
+                  value={effectiveNewTeamGroupId}
+                  onChange={(e) => setNewTeamGroupId(e.target.value)}
+                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink focus:border-pitch-700 focus:outline-none"
+                >
+                  {championship.groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({g.teamIds.length} equipes)
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block sm:col-span-5">
+                <span className="mb-1 block text-xs font-semibold text-ink-muted">
+                  Nome da equipe
+                </span>
+                <input
+                  type="text"
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  placeholder="Ex.: Atlântico F.C."
+                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+                />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-xs font-semibold text-ink-muted">Sigla</span>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={newTeamShort}
+                  onChange={(e) => setNewTeamShort(e.target.value)}
+                  placeholder="ATL"
+                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm uppercase text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+                />
+              </label>
+              <div className="flex items-end sm:col-span-2">
+                <button
+                  type="submit"
+                  className="ui-press inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-pitch-900 px-3 text-xs font-bold text-white hover:bg-pitch-800"
+                >
+                  <Plus className="h-4 w-4" />
+                  Incluir equipe
+                </button>
+              </div>
+            </form>
+
+            <div className="border-t border-border pt-4">
+              <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-pitch-800">
+                Regras de classificação por grupo
+              </h3>
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                {championship.groups.map((g) => {
+                  const isEditing = editingGroupId === g.id
+                  const eliminated = Math.max(0, g.teamIds.length - g.qualifiersCount)
+                  return (
+                    <div
+                      key={g.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3"
+                    >
+                      {isEditing ? (
+                        <div className="flex w-full flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={groupDraftName}
+                            onChange={(e) => setGroupDraftName(e.target.value)}
+                            className="h-11 min-w-[120px] flex-1 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:outline-none"
+                            aria-label="Nome do grupo"
+                          />
+                          <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                            Classificam:
+                            <input
+                              type="number"
+                              min={1}
+                              max={Math.max(1, g.teamIds.length)}
+                              value={groupDraftQualifiers}
+                              onChange={(e) =>
+                                setGroupDraftQualifiers(Number.parseInt(e.target.value, 10) || 1)
+                              }
+                              className="h-11 w-16 rounded-lg border border-border bg-surface px-2 text-center text-sm font-bold text-pitch-800 tabular-nums focus:border-pitch-700 focus:outline-none"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => saveEditGroup(g.id, g.teamIds.length)}
+                            className="ui-press flex h-11 w-11 items-center justify-center rounded-lg bg-pitch-900 text-white hover:bg-pitch-800"
+                            aria-label="Salvar regra do grupo"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingGroupId(null)}
+                            className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:bg-subtle"
+                            aria-label="Cancelar edição do grupo"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            <p className="text-sm font-bold text-ink">{g.name}</p>
+                            <p className="text-xs text-ink-muted tabular-nums">
+                              {g.teamIds.length} equipes •{' '}
+                              <span className="font-semibold text-pitch-800">
+                                {g.qualifiersCount} classificam
+                              </span>{' '}
+                              • {eliminated} não classificam
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => startEditGroup(g.id, g.name, g.qualifiersCount)}
+                            className="ui-press inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:border-pitch-700 hover:text-pitch-800"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Editar
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile team dropdown */}
+        <div className="mt-4 sm:hidden">
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">
+              Filtrar por equipe
+            </span>
+            <select
+              value={effectiveSelectedTeamId}
+              onChange={(e) => {
+                setSelectedTeamId(e.target.value)
+                if (e.target.value !== 'all') setAddTargetTeamId(e.target.value)
+              }}
+              className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:outline-none"
+            >
+              <option value="all">Todas as equipes ({athletes.length})</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name} ({athleteCountByTeam.get(team.id) ?? 0})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {/* Desktop team pills */}
+        <div className="scroll-thin mt-4 hidden gap-2 overflow-x-auto pb-1 sm:flex sm:flex-wrap">
+          <button
+            type="button"
+            onClick={() => setSelectedTeamId('all')}
+            className={`ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-bold ${
+              effectiveSelectedTeamId === 'all'
+                ? 'border-pitch-900 bg-pitch-900 text-white'
+                : 'border-border bg-surface text-ink hover:border-pitch-700'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            Todas as equipes
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                effectiveSelectedTeamId === 'all'
+                  ? 'bg-white/15 text-white'
+                  : 'bg-subtle text-ink-muted'
+              }`}
+            >
+              {athletes.length}
+            </span>
+          </button>
+
+          {teams.map((team) => {
+            const active = effectiveSelectedTeamId === team.id
+            const count = athleteCountByTeam.get(team.id) ?? 0
+            return (
+              <button
+                key={team.id}
+                type="button"
+                onClick={() => {
+                  setSelectedTeamId(team.id)
+                  setAddTargetTeamId(team.id)
+                }}
+                className={`ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-xs font-bold ${
+                  active
+                    ? 'border-pitch-900 bg-pitch-900 text-white'
+                    : 'border-border bg-surface text-ink hover:border-pitch-700'
+                }`}
+              >
+                <TeamBadge team={team} size="xs" />
+                <span className="max-w-[160px] truncate">{team.name}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    active ? 'bg-white/15 text-white' : 'bg-subtle text-ink-muted'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Inline Quick-Add Form */}
+      <section className="rounded-2xl border border-pitch-700/25 bg-pitch-50/70 p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-pitch-900 text-white">
+              <UserPlus className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-ink">
+                Inscrição rápida{selectedTeamObj ? ` — ${selectedTeamObj.name}` : ''}
+              </h3>
+              <p className="text-[11px] text-ink-muted">
+                O inscrito fica imediatamente disponível para a súmula digital e artilharia.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form onSubmit={handleQuickAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          {effectiveSelectedTeamId === 'all' && (
+            <label className="block sm:col-span-4 lg:col-span-3">
+              <span className="mb-1 block text-xs font-semibold text-ink-muted">Equipe *</span>
+              <select
+                value={effectiveAddTeamId}
+                onChange={(e) => setAddTargetTeamId(e.target.value)}
+                className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink focus:border-pitch-700 focus:outline-none"
+              >
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label
+            className={`block ${
+              effectiveSelectedTeamId === 'all' ? 'sm:col-span-8 lg:col-span-3' : 'sm:col-span-6 lg:col-span-4'
+            }`}
+          >
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Nome completo *</span>
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Ex.: Lucas Henrique Silva"
+              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+            />
+          </label>
+
+          <label className="block sm:col-span-3 lg:col-span-1">
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Camisa</span>
+            <input
+              type="number"
+              min={1}
+              max={99}
+              value={newShirt}
+              onChange={(e) => setNewShirt(e.target.value)}
+              placeholder="Nº"
+              className="h-11 w-full rounded-lg border border-border bg-card px-2.5 text-sm tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+            />
+          </label>
+
+          <label className="block sm:col-span-4 lg:col-span-2">
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Posição</span>
+            <input
+              type="text"
+              value={newPosition}
+              onChange={(e) => setNewPosition(e.target.value)}
+              placeholder="Atacante, Goleiro..."
+              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+            />
+          </label>
+
+          <label className="block sm:col-span-5 lg:col-span-2">
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Função</span>
+            <select
+              value={newRole}
+              onChange={(e) => setNewRole(e.target.value as MemberRole)}
+              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink focus:border-pitch-700 focus:outline-none"
+            >
+              <option value="athlete">Atleta</option>
+              <option value="staff">Comissão Técnica</option>
+            </select>
+          </label>
+
+          <div
+            className={`flex items-end ${
+              effectiveSelectedTeamId === 'all' ? 'sm:col-span-12 lg:col-span-1' : 'sm:col-span-12 lg:col-span-3'
+            }`}
+          >
+            <button
+              type="submit"
+              disabled={teams.length === 0}
+              className="ui-press inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-pitch-900 px-4 text-sm font-bold text-white hover:bg-pitch-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{effectiveSelectedTeamId === 'all' ? 'Salvar' : 'Inscrever'}</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Search & Filter Bar */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por nome, camisa, posição ou equipe..."
+              className="h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-4 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:bg-card focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ['all', 'Todos'],
+                ['athlete', 'Atletas'],
+                ['staff', 'Comissão Técnica'],
+                ['suspended', `Suspensos (${suspendedCount})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setRoleFilter(key)}
+                className={`ui-press min-h-[44px] rounded-xl border px-3.5 text-xs font-bold ${
+                  roleFilter === key
+                    ? 'border-pitch-900 bg-pitch-900 text-white'
+                    : 'border-border bg-surface text-ink-muted hover:border-pitch-700 hover:text-ink'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Roster List */}
+        <div className="mt-4">
+          <div className="mb-2 flex items-center justify-between text-xs text-ink-muted">
+            <span className="tabular-nums">
+              Exibindo <strong className="text-ink">{filteredAthletes.length}</strong> registro
+              {filteredAthletes.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+
+          {filteredAthletes.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-surface px-4 py-10 text-center">
+              <p className="text-sm font-semibold text-ink">
+                Nenhum atleta ou membro encontrado para esse filtro.
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Use o formulário acima para inscrever novos integrantes na equipe selecionada.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border rounded-xl border border-border">
+              {filteredAthletes.map((ath) => {
+                const team = teamMap.get(ath.teamId)
+                const goals = goalsByAthlete.get(ath.id) ?? 0
+                const disc = disciplineByAthlete.get(ath.id)
+                const yellows = disc?.totalYellowCount ?? ath.baselineYellowCards.length
+                const reds = disc?.totalRedCount ?? ath.baselineRedCards.length
+                const isSuspended = disc?.isSuspended ?? false
+                const isPending = disc?.isPendingSuspension ?? false
+                const isEditing = editingId === ath.id
+                const isConfirmingDelete = confirmDeleteId === ath.id
+
+                return (
+                  <div
+                    key={ath.id}
+                    className="flex flex-col gap-3 bg-card p-3.5 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-surface/40 sm:p-4"
+                  >
+                    {isEditing ? (
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                        <input
+                          type="text"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          aria-label="Nome completo"
+                          className="h-11 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-4"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={editShirt}
+                          onChange={(e) => setEditShirt(e.target.value)}
+                          placeholder="Camisa"
+                          aria-label="Número da camisa"
+                          className="h-11 rounded-lg border border-border bg-surface px-2.5 text-sm tabular-nums text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
+                        />
+                        <input
+                          type="text"
+                          value={editPosition}
+                          onChange={(e) => setEditPosition(e.target.value)}
+                          placeholder="Posição"
+                          aria-label="Posição"
+                          className="h-11 rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
+                        />
+                        <select
+                          value={editRole}
+                          onChange={(e) => setEditRole(e.target.value as MemberRole)}
+                          aria-label="Função"
+                          className="h-11 rounded-lg border border-border bg-surface px-2.5 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
+                        >
+                          <option value="athlete">Atleta</option>
+                          <option value="staff">Comissão Técnica</option>
+                        </select>
+                        <div className="flex items-center justify-end gap-1.5 sm:col-span-2">
+                          <button
+                            type="button"
+                            onClick={() => saveEdit(ath.id)}
+                            className="ui-press flex h-11 flex-1 items-center justify-center rounded-lg bg-pitch-900 px-3 text-xs font-bold text-white hover:bg-pitch-800"
+                            aria-label="Salvar alterações"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="ui-press flex h-11 flex-1 items-center justify-center rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink-muted hover:bg-subtle"
+                            aria-label="Cancelar edição"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        {/* Left: Identity */}
+                        <div className="flex min-w-0 items-start gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface font-score text-base font-bold text-pitch-900 tabular-nums">
+                            {ath.shirtNumber !== undefined ? ath.shirtNumber : '—'}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-sm font-bold text-ink">
+                                {ath.name}
+                              </span>
+                              <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                                {ath.role === 'staff' ? 'Comissão Técnica' : 'Atleta'}
+                              </span>
+                              {ath.position && (
+                                <span className="text-xs text-ink-soft">• {ath.position}</span>
+                              )}
+                            </div>
+
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                              {effectiveSelectedTeamId === 'all' && team && (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                                  <TeamBadge team={team} size="xs" />
+                                  {team.name}
+                                </span>
+                              )}
+                              <span
+                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${SOURCE_BADGE_CLASSES[ath.registrationSource]}`}
+                              >
+                                {SOURCE_LABELS[ath.registrationSource]}
+                              </span>
+                              {isSuspended && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
+                                  <ShieldAlert className="h-3 w-3" />
+                                  Suspenso
+                                </span>
+                              )}
+                              {!isSuspended && isPending && (
+                                <span className="inline-flex items-center rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-gold-800">
+                                  Pendurado ({disc?.activeYellowCount ?? 2} CA)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right: Stats + Actions */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
+                          <div className="flex items-center gap-2 text-xs tabular-nums">
+                            <span
+                              className="inline-flex items-center gap-1 rounded-lg bg-pitch-50 px-2.5 py-1 font-bold text-pitch-800"
+                              title="Gols no campeonato"
+                            >
+                              {goals} gol{goals !== 1 ? 's' : ''}
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-1 rounded-lg bg-surface px-2 py-1 font-bold text-ink"
+                              title="Cartões amarelos"
+                            >
+                              <span className="h-3 w-2 rounded-[2px] bg-amber-card" />
+                              {yellows}
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-1 rounded-lg bg-surface px-2 py-1 font-bold text-ink"
+                              title="Cartões vermelhos"
+                            >
+                              <span className="h-3 w-2 rounded-[2px] bg-red-card" />
+                              {reds}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {isConfirmingDelete ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    removeAthlete(championship.id, ath.id)
+                                    setConfirmDeleteId(null)
+                                  }}
+                                  className="ui-press min-h-[44px] rounded-lg bg-red-card px-3 text-xs font-bold text-white hover:bg-red-800"
+                                >
+                                  Confirmar remoção
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="ui-press min-h-[44px] rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                                >
+                                  Cancelar
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(ath)}
+                                  className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:border-pitch-700 hover:text-pitch-800"
+                                  aria-label={`Editar ${ath.name}`}
+                                  title="Editar cadastro"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(ath.id)}
+                                  className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:border-red-card/40 hover:bg-red-100 hover:text-red-800"
+                                  aria-label={`Remover ${ath.name}`}
+                                  title="Remover da lista"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}

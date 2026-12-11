@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Sora", system-ui, -apple-system, sans-serif;
+  --font-score: "Barlow Condensed", "Sora", system-ui, sans-serif;
+  --font-body: "Manrope", system-ui, -apple-system, sans-serif;
+
+  /* LAFPE Pitch Emerald & Stadium Slate Palette (Zero Violet) */
+  --color-pitch-950: #062c20;
+  --color-pitch-900: #093d2d;
+  --color-pitch-800: #0b4f3a;
+  --color-pitch-700: #0f684c;
+  --color-pitch-600: #15805e;
+  --color-pitch-500: #1b9b73;
+  --color-pitch-100: #e3f4ec;
+  --color-pitch-50: #f1faf5;
+
+  --color-surface: #f5f6f3;
+  --color-card: #ffffff;
+  --color-subtle: #eceee9;
+  --color-border: #dde1da;
+  --color-ink: #111916;
+  --color-ink-muted: #52615a;
+  --color-ink-soft: #75857d;
+
+  --color-gold-500: #d99b18;
+  --color-gold-100: #fef5dc;
+  --color-gold-800: #855805;
+
+  --color-amber-card: #eab308;
+  --color-red-card: #dc2626;
+  --color-red-100: #fee2e2;
+  --color-red-800: #991b1b;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    color: var(--color-ink);
+    background-color: var(--color-surface);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+.font-score {
+  font-family: var(--font-score);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* dxe-ui-motion-polish: fast ease-out, compositor-only, tactile press, reduced-motion safe */
+.ui-press {
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.ui-press:active {
+  transform: scale(0.97);
+}
+
+.ui-card-interactive {
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-card-interactive:hover {
+    transform: translateY(-2px);
+    border-color: #b7c4bc;
+    box-shadow: 0 8px 20px -12px rgba(6, 44, 32, 0.18);
+  }
+}
+
+.ui-enter {
+  animation: uiEnter 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes uiEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-press,
+  .ui-card-interactive,
+  .ui-enter {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Subtle horizontal scrollbars for standings tables on small phones */
+.scroll-thin::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: #cbd2cc;
+  border-radius: 9999px;
+}
