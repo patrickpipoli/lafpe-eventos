@@ -14,6 +14,7 @@ import {
 
 export interface MatchesAndBracketViewProps {
   onOpenScoresheet: (matchId: string) => void
+  onShareMatch?: (matchId: string) => void
   onSelectTeam: (team: Team) => void
 }
 
@@ -43,6 +44,7 @@ function sortKnockoutMatches(a: Match, b: Match): number {
 
 export function MatchesAndBracketView({
   onOpenScoresheet,
+  onShareMatch,
   onSelectTeam,
 }: MatchesAndBracketViewProps) {
   const { activeDataset } = useChampionship()
@@ -347,6 +349,7 @@ export function MatchesAndBracketView({
                   variant="featured"
                   suspendedRows={getMatchSuspended(match)}
                   onOpenScoresheet={onOpenScoresheet}
+                  onShareMatch={onShareMatch}
                   onSelectTeam={onSelectTeam}
                 />
               )
@@ -511,6 +514,7 @@ export function MatchesAndBracketView({
                   groupLabel={groupLabel}
                   variant="compact"
                   onOpenScoresheet={onOpenScoresheet}
+                  onShareMatch={onShareMatch}
                   onSelectTeam={onSelectTeam}
                 />
               )

@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Clock,
   MapPin,
+  Share2,
   ShieldAlert,
 } from 'lucide-react'
 import type { ComputedDisciplineRow, Match, Team } from '../../types/domain'
@@ -22,6 +23,7 @@ export interface MatchFixtureCardProps {
   pendingCount?: number
   actionLabel?: string
   onOpenScoresheet: (matchId: string) => void
+  onShareMatch?: (matchId: string) => void
   onSelectTeam?: (team: Team) => void
 }
 
@@ -41,10 +43,9 @@ function formatPersonShort(fullName: string): string {
 }
 
 /**
- * Unified broadcast-grade match fixture card.
- * Always renders a consistent 2-row team + score grid so short names ("ALOHA")
- * and long names ("ATLÉTICO ICAPARANO", "REAL SINTONIA") share the exact same
- * predictable mobile and desktop layout with zero wrapping distortion.
+ * Unified LAFPE Black & Gold broadcast match fixture card.
+ * Uses a consistent 2-row team + score layout so short names ("ALOHA")
+ * and long names ("ATLÉTICO ICAPARANO", "REAL SINTONIA") always align cleanly.
  */
 export function MatchFixtureCard({
   match,
@@ -56,6 +57,7 @@ export function MatchFixtureCard({
   pendingCount = 0,
   actionLabel,
   onOpenScoresheet,
+  onShareMatch,
   onSelectTeam,
 }: MatchFixtureCardProps) {
   const hasScore = match.homeScore !== null && match.awayScore !== null
@@ -87,9 +89,11 @@ export function MatchFixtureCard({
   ) => {
     const teamContent = team ? (
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <TeamBadge team={team} size={variant === 'featured' ? 'sm' : 'xs'} />
+        <TeamBadge team={team} size={variant === 'featured' ? 'md' : 'xs'} />
         <span
-          className={`truncate text-sm leading-tight ${
+          className={`truncate leading-tight ${
+            variant === 'featured' ? 'text-sm sm:text-[15px]' : 'text-sm'
+          } ${
             isWinner
               ? 'font-extrabold text-ink'
               : isLoser
@@ -104,8 +108,8 @@ export function MatchFixtureCard({
     ) : (
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <span
-          className={`inline-flex shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-subtle font-score text-[11px] font-bold text-ink-soft ${
-            variant === 'featured' ? 'h-7 w-7' : 'h-6 w-6'
+          className={`inline-flex shrink-0 items-center justify-center rounded-lg border border-dashed border-border bg-subtle font-score text-xs font-bold text-ink-soft ${
+            variant === 'featured' ? 'h-9 w-9' : 'h-6 w-6'
           }`}
         >
           ?
@@ -118,9 +122,9 @@ export function MatchFixtureCard({
 
     return (
       <div
-        className={`flex items-center justify-between gap-3 px-3 ${
+        className={`flex items-center justify-between gap-3 px-3.5 ${
           variant === 'featured' ? 'py-2.5' : 'py-2'
-        } ${isWinner ? 'bg-pitch-50/70' : ''}`}
+        } ${isWinner ? 'bg-gold-100/45' : ''}`}
       >
         {team && onSelectTeam ? (
           <button
@@ -129,7 +133,7 @@ export function MatchFixtureCard({
               e.stopPropagation()
               onSelectTeam(team)
             }}
-            className="group flex min-w-0 flex-1 items-center text-left hover:text-pitch-700 cursor-pointer"
+            className="group flex min-w-0 flex-1 items-center text-left hover:text-gold-800 cursor-pointer"
           >
             {teamContent}
           </button>
@@ -144,12 +148,12 @@ export function MatchFixtureCard({
             </span>
           )}
           <span
-            className={`min-w-[26px] text-right leading-none ${
+            className={`min-w-[28px] text-right leading-none ${
               variant === 'featured' ? 'text-2xl' : 'text-xl'
             } ${
               hasScore
                 ? isWinner
-                  ? 'font-extrabold text-pitch-800'
+                  ? 'font-extrabold text-ink'
                   : isLoser
                     ? 'font-bold text-ink-muted'
                     : 'font-bold text-ink'
@@ -179,48 +183,50 @@ export function MatchFixtureCard({
             onOpenScoresheet(match.id)
           }
         }}
-        className="ui-card-interactive flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-pitch-700"
+        className="ui-card-interactive flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-500"
       >
         <div>
-          {/* Top Stadium Metadata Bar */}
-          <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-surface/75 px-3.5 py-2.5">
-            <div className="flex min-w-0 items-center gap-2">
-              {match.bracketSlot && (
-                <span className="shrink-0 rounded-md bg-pitch-950 px-2 py-0.5 font-score text-xs font-bold tracking-wider text-gold-400">
-                  {match.bracketSlot}
+          {/* LAFPE Broadcast Black & Gold Top Strip */}
+          <div className="stadium-surface border-t-[3px] border-t-gold-500 px-3.5 py-2.5 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                {match.bracketSlot && (
+                  <span className="shrink-0 rounded-md bg-gold-500 px-2 py-0.5 font-score text-xs font-extrabold tracking-wider text-pitch-950">
+                    {match.bracketSlot}
+                  </span>
+                )}
+                <span className="truncate text-xs font-bold text-white">{metaPrimary}</span>
+              </div>
+              <div className="shrink-0">
+                <MatchStatusBadge status={match.status} />
+              </div>
+            </div>
+
+            {/* Schedule & Venue integrated cleanly inside dark matchday header */}
+            {(match.scheduledDate || match.scheduledTime || match.venue) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-white/80">
+                {match.scheduledDate && (
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-gold-400" />
+                    {formatMatchDayLabel(match.scheduledDate)}
+                  </span>
+                )}
+                {match.scheduledTime && (
+                  <span className="inline-flex items-center gap-1 font-bold text-gold-400 tabular-nums">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-gold-400" />
+                    {match.scheduledTime}
+                  </span>
+                )}
+                <span className="inline-flex min-w-0 items-center gap-1 truncate text-white/75">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-gold-400" />
+                  <span className="truncate">{match.venue}</span>
                 </span>
-              )}
-              <span className="truncate text-xs font-bold text-ink">{metaPrimary}</span>
-            </div>
-            <div className="shrink-0">
-              <MatchStatusBadge status={match.status} />
-            </div>
+              </div>
+            )}
           </div>
 
-          {/* Schedule & Venue Strip */}
-          {(match.scheduledDate || match.scheduledTime || match.venue) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/50 px-3.5 py-2 text-[11px] font-semibold text-ink-muted">
-              {match.scheduledDate && (
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5 shrink-0 text-pitch-700" />
-                  {formatMatchDayLabel(match.scheduledDate)}
-                </span>
-              )}
-              {match.scheduledTime && (
-                <span className="inline-flex items-center gap-1 font-bold text-ink tabular-nums">
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-pitch-700" />
-                  {match.scheduledTime}
-                </span>
-              )}
-              <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
-                <span className="truncate">{match.venue}</span>
-              </span>
-            </div>
-          )}
-
           {/* Uniform 2-Row Scoreboard */}
-          <div className="divide-y divide-border/70 px-0.5 py-1">
+          <div className="divide-y divide-border/75 py-1">
             {renderTeamRow(
               homeTeam,
               match.homePlaceholder,
@@ -241,26 +247,24 @@ export function MatchFixtureCard({
 
           {/* Discipline Alerts (only when relevant) */}
           {(suspendedRows.length > 0 || pendingCount > 0) && (
-            <div className="mx-3.5 mb-3 mt-1 space-y-1.5 rounded-xl border border-border/80 bg-surface/70 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {suspendedRows.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-800">
-                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-red-card" />
-                    {suspendedRows.length}{' '}
-                    {suspendedRows.length === 1 ? 'suspenso:' : 'suspensos:'}
-                  </span>
-                )}
-                {suspendedRows.length > 0 && (
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-red-800/90">
+            <div className="mx-3.5 mb-3 mt-1 space-y-1 rounded-xl border border-red-card/20 bg-red-100/40 px-3 py-2">
+              {suspendedRows.length > 0 && (
+                <div className="flex items-start gap-1.5 text-[11px] text-red-800">
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-card" />
+                  <span className="min-w-0 leading-snug">
+                    <strong>
+                      {suspendedRows.length}{' '}
+                      {suspendedRows.length === 1 ? 'suspenso:' : 'suspensos:'}
+                    </strong>{' '}
                     {suspendedRows
                       .map((r) => `${formatPersonShort(r.athlete.name)} (${r.team.shortName})`)
                       .join(', ')}
                   </span>
-                )}
-              </div>
+                </div>
+              )}
               {pendingCount > 0 && (
                 <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-gold-800">
-                  <AlertTriangle className="h-3 w-3 shrink-0 text-gold-500" />
+                  <AlertTriangle className="h-3 w-3 shrink-0 text-gold-800" />
                   {pendingCount} pendurado{pendingCount > 1 ? 's' : ''} com 2 amarelos
                 </div>
               )}
@@ -268,17 +272,30 @@ export function MatchFixtureCard({
           )}
         </div>
 
-        {/* Sleek Compact Footer CTA */}
-        <div className="flex items-center justify-between gap-2 border-t border-border/80 bg-surface/45 px-3.5 py-2.5">
-          <span className="text-[11px] font-medium text-ink-soft">
-            {hasPenalties
-              ? `Pênaltis: ${match.homePenalties} × ${match.awayPenalties}`
-              : match.events.length > 0
-                ? `${match.events.length} evento${match.events.length > 1 ? 's' : ''} na súmula`
+        {/* Sleek Footer with Share Card + Súmula */}
+        <div className="flex items-center justify-between gap-2 border-t border-border/80 bg-surface/65 px-3.5 py-2.5">
+          {onShareMatch ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onShareMatch(match.id)
+              }}
+              className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-gold-100/80 px-3 text-xs font-extrabold text-pitch-950 hover:bg-gold-500 cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Compartilhar</span>
+            </button>
+          ) : (
+            <span className="truncate text-[11px] font-medium text-ink-soft">
+              {hasPenalties
+                ? `Pênaltis: ${match.homePenalties} × ${match.awayPenalties}`
                 : awaitingTeams
                   ? 'Aguardando definição'
-                  : 'Toque para abrir a súmula'}
-          </span>
+                  : 'Súmula disponível'}
+            </span>
+          )}
+
           <button
             type="button"
             onClick={(e) => {
@@ -289,11 +306,11 @@ export function MatchFixtureCard({
               awaitingTeams
                 ? 'border border-border bg-card text-ink-muted'
                 : match.status === 'finished'
-                  ? 'border border-border bg-card text-ink hover:border-pitch-700 hover:text-pitch-800'
-                  : 'bg-pitch-900 text-white hover:bg-pitch-800'
+                  ? 'border border-border bg-card text-ink hover:border-pitch-950'
+                  : 'bg-pitch-950 text-white hover:bg-pitch-800'
             }`}
           >
-            <ClipboardList className="h-3.5 w-3.5" />
+            <ClipboardList className="h-3.5 w-3.5 text-gold-400" />
             <span>{resolvedActionLabel}</span>
             <ChevronRight className="h-3.5 w-3.5 opacity-80" />
           </button>
@@ -314,10 +331,10 @@ export function MatchFixtureCard({
           onOpenScoresheet(match.id)
         }
       }}
-      className="ui-card-interactive overflow-hidden rounded-2xl border border-border bg-card shadow-2xs cursor-pointer focus-visible:outline-2 focus-visible:outline-pitch-700"
+      className="ui-card-interactive overflow-hidden rounded-2xl border border-border bg-card shadow-2xs cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-500"
     >
-      {/* Compact Header Strip: Metadata + Status + Compact Súmula Action */}
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-surface/60 px-3 py-2">
+      {/* Compact Header Strip */}
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-surface/70 px-3 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
           {match.bracketSlot && (
             <span className="shrink-0 rounded bg-pitch-950 px-1.5 py-0.5 font-score text-[11px] font-bold tracking-wide text-gold-400">
@@ -338,6 +355,20 @@ export function MatchFixtureCard({
 
         <div className="flex shrink-0 items-center gap-1.5">
           <MatchStatusBadge status={match.status} />
+          {onShareMatch && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onShareMatch(match.id)
+              }}
+              aria-label="Compartilhar card do jogo"
+              title="Compartilhar card"
+              className="ui-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card text-ink-muted hover:border-gold-500 hover:bg-gold-100 hover:text-pitch-950 cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => {
@@ -348,8 +379,8 @@ export function MatchFixtureCard({
               awaitingTeams
                 ? 'border border-border bg-card text-ink-soft'
                 : match.status === 'finished'
-                  ? 'border border-border bg-card text-ink hover:border-pitch-700 hover:text-pitch-800'
-                  : 'bg-pitch-900 text-white hover:bg-pitch-800'
+                  ? 'border border-border bg-card text-ink hover:border-pitch-950'
+                  : 'bg-pitch-950 text-white hover:bg-pitch-800'
             }`}
           >
             <span>{resolvedActionLabel}</span>
@@ -378,9 +409,9 @@ export function MatchFixtureCard({
         )}
       </div>
 
-      {/* Optional Schedule/Penalties Footnote (only rendered when populated) */}
+      {/* Optional Schedule/Penalties Footnote */}
       {(match.scheduledDate || match.scheduledTime || hasPenalties) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-surface/35 px-3 py-1.5 text-[11px] font-medium text-ink-soft">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-surface/40 px-3 py-1.5 text-[11px] font-medium text-ink-soft">
           <span className="truncate">
             {match.scheduledDate ? formatMatchDayLabel(match.scheduledDate) : ''}
             {match.scheduledTime ? ` · ${match.scheduledTime}` : ''}

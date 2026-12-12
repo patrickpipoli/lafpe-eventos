@@ -5,11 +5,11 @@ import {
   Database,
   Lock,
   LogOut,
-  Shield,
   SlidersHorizontal,
   Trophy,
 } from 'lucide-react'
 import { AdminLoginGate } from './components/auth/AdminLoginGate'
+import { ShareMatchCardModal } from './components/ui/ShareMatchCardModal'
 import { ToastContainer } from './components/ui/ToastContainer'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ChampionshipProvider, useChampionship } from './context/ChampionshipContext'
@@ -32,6 +32,7 @@ function LafpeShell() {
   const { user, isAdmin, signOut } = useAuth()
   const [section, setSection] = useState<AppSection>('public')
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null)
+  const [shareMatchId, setShareMatchId] = useState<string | null>(null)
 
   const navItems: Array<{
     id: AppSection
@@ -59,26 +60,27 @@ function LafpeShell() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           {/* Primary row */}
           <div className="flex items-center justify-between gap-3 py-2.5">
-            {/* LAFPE Sports Brand Lockup */}
+            {/* Official LAFPE Transparent Logo Lockup */}
             <button
               type="button"
               onClick={() => setSection('public')}
               className="ui-press flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
             >
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-pitch-950 text-white shadow-xs ring-1 ring-pitch-800/30">
-                <Shield className="h-4.5 w-4.5 text-white" />
-                <span className="absolute inset-x-0 bottom-0 h-1 bg-gold-500" />
-              </span>
+              <img
+                src="/lafpe-logo.png"
+                alt="LAFPE Eventos Esportivos"
+                className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.14)] sm:h-11 sm:w-11"
+              />
               <span className="min-w-0 leading-tight">
                 <span className="flex items-center gap-1.5">
                   <span className="font-display text-sm font-extrabold tracking-tight text-ink sm:text-base">
                     LAFPE
                   </span>
-                  <span className="hidden rounded bg-pitch-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-pitch-800 sm:inline-block">
+                  <span className="hidden rounded bg-gold-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-pitch-950 sm:inline-block">
                     Oficial
                   </span>
                 </span>
-                <span className="block truncate text-[11px] font-medium text-ink-muted">
+                <span className="block truncate text-[11px] font-semibold text-ink-muted">
                   Eventos Esportivos
                 </span>
               </span>
@@ -207,12 +209,16 @@ function LafpeShell() {
         {section === 'public' && (
           <PublicPortalView
             onOpenScoresheet={(matchId) => setActiveMatchId(matchId)}
+            onShareMatch={(matchId) => setShareMatchId(matchId)}
             onNavigateAdmin={() => setSection('admin')}
           />
         )}
         {section === 'scoresheet' && (
           <AdminLoginGate context="scoresheet" onBackToPublic={() => setSection('public')}>
-            <ScoresheetHubView onOpenScoresheet={(matchId) => setActiveMatchId(matchId)} />
+            <ScoresheetHubView
+              onOpenScoresheet={(matchId) => setActiveMatchId(matchId)}
+              onShareMatch={(matchId) => setShareMatchId(matchId)}
+            />
           </AdminLoginGate>
         )}
         {section === 'admin' && (
@@ -265,12 +271,12 @@ function LafpeShell() {
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 left-1/2 h-0.5 w-10 -translate-x-1/2 rounded-b-full bg-pitch-800"
+                    className="absolute top-0 left-1/2 h-0.5 w-10 -translate-x-1/2 rounded-b-full bg-gold-500"
                   />
                 )}
                 <span
                   className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-pitch-100 text-pitch-950' : ''
+                    active ? 'bg-pitch-950 text-gold-400' : ''
                   }`}
                 >
                   <Icon className="h-4.5 w-4.5" />
@@ -286,6 +292,12 @@ function LafpeShell() {
       <DigitalScoresheetModal
         matchId={activeMatchId}
         onClose={() => setActiveMatchId(null)}
+      />
+
+      {/* Global Shareable Match Card PNG Modal */}
+      <ShareMatchCardModal
+        matchId={shareMatchId}
+        onClose={() => setShareMatchId(null)}
       />
 
       <ToastContainer />

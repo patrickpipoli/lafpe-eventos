@@ -8,6 +8,7 @@ import {
   FileText,
   MapPin,
   Settings2,
+  Share2,
   ShieldAlert,
   Trophy,
 } from 'lucide-react'
@@ -16,6 +17,7 @@ import { MatchFixtureCard } from '../../components/ui/MatchFixtureCard'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { ComputedDisciplineRow, Match, Team } from '../../types/domain'
+import { isIguapeChampionship } from '../../utils/matchCardCanvas'
 import {
   buildTeamMap,
   computeDiscipline,
@@ -32,6 +34,7 @@ import { TeamRosterModal } from './TeamRosterModal'
 
 export interface PublicPortalViewProps {
   onOpenScoresheet: (matchId: string) => void
+  onShareMatch: (matchId: string) => void
   onNavigateAdmin: () => void
 }
 
@@ -75,6 +78,7 @@ function sortBySchedule(a: Match, b: Match): number {
 
 export function PublicPortalView({
   onOpenScoresheet,
+  onShareMatch,
   onNavigateAdmin,
 }: PublicPortalViewProps) {
   const { activeDataset } = useChampionship()
@@ -340,18 +344,36 @@ export function PublicPortalView({
         </svg>
 
         <div className="relative grid gap-5 p-5 sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-7">
-          {/* Left: Championship title & institutional metadata */}
+          {/* Left: Championship title, City Crest & LAFPE institutional metadata */}
           <div className="space-y-3.5 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-2">
-              {bulletinBadge && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/35 bg-gold-500/15 px-3 py-1 text-xs font-bold tracking-wide text-gold-100 tabular-nums">
-                  <FileText className="h-3.5 w-3.5 text-gold-400" />
-                  {bulletinBadge}
-                </span>
+            <div className="flex items-center gap-3">
+              {isIguapeChampionship(championship) && (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-gold-500/35 bg-white/95 p-1.5 shadow-sm sm:h-16 sm:w-16">
+                  <img
+                    src="/iguape-brasao.png"
+                    alt="Brasão oficial de Iguape — SP"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
               )}
-              <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-pitch-100">
-                {championship.city}
-              </span>
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-pitch-900/90 p-1.5 shadow-sm sm:h-16 sm:w-16">
+                <img
+                  src="/lafpe-logo.png"
+                  alt="Logo oficial LAFPE Eventos Esportivos"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {bulletinBadge && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/40 bg-gold-500/15 px-3 py-1 text-xs font-bold tracking-wide text-gold-400 tabular-nums">
+                    <FileText className="h-3.5 w-3.5 text-gold-400" />
+                    {bulletinBadge}
+                  </span>
+                )}
+                <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/90">
+                  {championship.city}
+                </span>
+              </div>
             </div>
 
             <h1 className="font-display text-2xl font-extrabold leading-[1.15] tracking-tight text-white sm:text-3xl lg:text-[2rem]">
@@ -457,13 +479,21 @@ export function PublicPortalView({
                 </p>
               )}
 
-              <div className="mt-3.5">
+              <div className="mt-3.5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onShareMatch(spotlightMatch.id)}
+                  className="ui-press flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-3 text-xs font-extrabold text-pitch-950 hover:bg-gold-400 cursor-pointer"
+                >
+                  <Share2 className="h-4 w-4" />
+                  Compartilhar
+                </button>
                 <button
                   type="button"
                   onClick={() => onOpenScoresheet(spotlightMatch.id)}
-                  className="ui-press flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold text-pitch-950 hover:bg-pitch-50 cursor-pointer"
+                  className="ui-press flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-extrabold text-white hover:bg-white/15 cursor-pointer"
                 >
-                  <ClipboardList className="h-4 w-4 text-pitch-800" />
+                  <ClipboardList className="h-4 w-4 text-gold-400" />
                   Abrir súmula
                 </button>
               </div>
@@ -597,6 +627,7 @@ export function PublicPortalView({
                       variant="featured"
                       suspendedRows={getMatchSuspended(match)}
                       onOpenScoresheet={onOpenScoresheet}
+                      onShareMatch={onShareMatch}
                       onSelectTeam={setSelectedTeam}
                     />
                   )
@@ -639,7 +670,7 @@ export function PublicPortalView({
                       {rows.map((row) => (
                         <li
                           key={row.teamId}
-                          className="flex items-center justify-between gap-2 rounded-lg border-l-4 border-l-pitch-600 bg-pitch-50/45 px-2.5 py-1.5 text-xs tabular-nums"
+                          className="flex items-center justify-between gap-2 rounded-lg border-l-4 border-l-qual-600 bg-qual-50/75 px-2.5 py-1.5 text-xs tabular-nums"
                         >
                           <button
                             type="button"
@@ -750,6 +781,7 @@ export function PublicPortalView({
       {activeTab === 'matches' && (
         <MatchesAndBracketView
           onOpenScoresheet={onOpenScoresheet}
+          onShareMatch={onShareMatch}
           onSelectTeam={setSelectedTeam}
         />
       )}

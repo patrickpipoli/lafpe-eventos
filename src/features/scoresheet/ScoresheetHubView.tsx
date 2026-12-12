@@ -8,6 +8,7 @@ import { buildTeamMap, computeDiscipline } from '../../utils/tournamentEngine'
 
 export interface ScoresheetHubViewProps {
   onOpenScoresheet: (matchId: string) => void
+  onShareMatch?: (matchId: string) => void
 }
 
 type StageFilter = 'knockout' | 'group_stage'
@@ -40,7 +41,10 @@ interface MatchDisciplineSummary {
   pendingCount: number
 }
 
-export function ScoresheetHubView({ onOpenScoresheet }: ScoresheetHubViewProps) {
+export function ScoresheetHubView({
+  onOpenScoresheet,
+  onShareMatch,
+}: ScoresheetHubViewProps) {
   const { activeDataset } = useChampionship()
   const [stageFilter, setStageFilter] = useState<StageFilter>('knockout')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -259,6 +263,7 @@ export function ScoresheetHubView({ onOpenScoresheet }: ScoresheetHubViewProps) 
                   suspendedRows={suspendedRows}
                   pendingCount={pendingCount}
                   onOpenScoresheet={onOpenScoresheet}
+                  onShareMatch={onShareMatch}
                 />
               )
             })}
@@ -360,6 +365,7 @@ export function ScoresheetHubView({ onOpenScoresheet }: ScoresheetHubViewProps) 
                   groupLabel={groupLabel}
                   suspendedRows={suspendedRows}
                   onOpenScoresheet={onOpenScoresheet}
+                  onShareMatch={onShareMatch}
                 />
               )
             })}

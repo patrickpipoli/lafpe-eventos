@@ -131,10 +131,10 @@ export function StandingsView({ onSelectTeam }: StandingsViewProps) {
                 ) : (
                   rows.map((row) => {
                     const stickyBg = row.qualified
-                      ? 'bg-pitch-50 group-hover/row:bg-subtle'
+                      ? 'bg-qual-50 group-hover/row:bg-subtle'
                       : 'bg-card group-hover/row:bg-subtle'
                     const rowBg = row.qualified
-                      ? 'bg-pitch-50/45 hover:bg-subtle/70'
+                      ? 'bg-qual-50/55 hover:bg-subtle/70'
                       : 'bg-card hover:bg-subtle/70'
 
                     return (
@@ -144,7 +144,7 @@ export function StandingsView({ onSelectTeam }: StandingsViewProps) {
                       >
                         <td
                           className={`sticky left-0 z-10 w-10 min-w-[40px] max-w-[40px] border-b border-border/70 border-l-4 py-3 pl-2 pr-1.5 text-center font-score text-base font-bold text-ink-muted transition-colors group-last/row:border-b-0 ${
-                            row.qualified ? 'border-l-pitch-600' : 'border-l-transparent'
+                            row.qualified ? 'border-l-qual-600' : 'border-l-transparent'
                           } ${stickyBg}`}
                         >
                           {row.position}º
@@ -185,7 +185,7 @@ export function StandingsView({ onSelectTeam }: StandingsViewProps) {
                         <td
                           className={`border-b border-border/70 py-3 px-2 text-center font-semibold group-last/row:border-b-0 ${
                             row.goalDiff > 0
-                              ? 'text-pitch-700'
+                              ? 'text-qual-700'
                               : row.goalDiff < 0
                                 ? 'text-red-800'
                                 : 'text-ink-muted'
@@ -217,7 +217,7 @@ export function StandingsView({ onSelectTeam }: StandingsViewProps) {
           <div className="flex flex-col gap-2 border-t border-border bg-surface/40 px-4 py-3 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex flex-wrap items-center gap-4">
               <span className="inline-flex items-center gap-2">
-                <span className="h-3 w-1.5 rounded-full bg-pitch-600" />
+                <span className="h-3 w-1.5 rounded-full bg-qual-600" />
                 Zona de classificação
               </span>
               <span className="inline-flex items-center gap-2">

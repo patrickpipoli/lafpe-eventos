@@ -5,34 +5,40 @@
   --font-score: "Barlow Condensed", "Sora", system-ui, sans-serif;
   --font-body: "Manrope", system-ui, -apple-system, sans-serif;
 
-  /* LAFPE Stadium Emerald & Championship Gold Palette (Zero Violet) */
-  --color-pitch-950: #042319;
-  --color-pitch-900: #083a2a;
-  --color-pitch-800: #0c543e;
-  --color-pitch-700: #116f52;
-  --color-pitch-600: #168a66;
-  --color-pitch-500: #1da57a;
-  --color-pitch-200: #bfe8d5;
-  --color-pitch-100: #e2f5ec;
-  --color-pitch-50: #f2fbf6;
+  /* Official LAFPE Brand Palette — Jet Black, Gold Yellow (#F5C400), Crisp White */
+  --color-pitch-950: #0a0b0d;
+  --color-pitch-900: #13151a;
+  --color-pitch-800: #1d2027;
+  --color-pitch-700: #2b2f38;
+  --color-pitch-600: #c99700;
+  --color-pitch-500: #f5c400;
+  --color-pitch-200: #f8df79;
+  --color-pitch-100: #fef6d4;
+  --color-pitch-50: #fffdf3;
 
-  --color-surface: #f3f5f2;
+  --color-surface: #f4f4f2;
   --color-card: #ffffff;
-  --color-subtle: #eaece7;
-  --color-border: #dce1da;
-  --color-ink: #0f1815;
-  --color-ink-muted: #4f5f58;
-  --color-ink-soft: #708078;
+  --color-subtle: #ebebe7;
+  --color-border: #dfdfda;
+  --color-ink: #0c0d10;
+  --color-ink-muted: #52555d;
+  --color-ink-soft: #757983;
 
-  --color-gold-500: #e0a11b;
-  --color-gold-400: #f2ba36;
-  --color-gold-100: #fef5dc;
-  --color-gold-800: #7f5204;
+  --color-gold-500: #f5c400;
+  --color-gold-400: #ffd426;
+  --color-gold-100: #fef6d4;
+  --color-gold-800: #7a5400;
 
-  --color-amber-card: #eab308;
+  --color-amber-card: #f5c400;
   --color-red-card: #dc2626;
   --color-red-100: #fee2e2;
   --color-red-800: #991b1b;
+
+  /* Semantic green reserved strictly for qualification & positive sport states */
+  --color-qual-700: #0f764a;
+  --color-qual-600: #15945d;
+  --color-qual-100: #dcfce7;
+  --color-qual-50: #f2fdf6;
 }
 
 @layer base {
@@ -63,14 +69,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Stadium field subtle geometric pattern (non-gradient, pure editorial texture) */
+/* LAFPE Official Broadcast Black & Gold Surface */
 .stadium-surface {
-  background-color: var(--color-pitch-950);
+  background-color: #0a0b0d;
   background-image:
+    linear-gradient(135deg, rgba(245, 196, 0, 0.08) 0%, transparent 45%),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.024) 0px,
-      rgba(255, 255, 255, 0.024) 44px,
+      rgba(255, 255, 255, 0.022) 0px,
+      rgba(255, 255, 255, 0.022) 44px,
       transparent 44px,
       transparent 88px
     );
@@ -130,8 +137,8 @@ select.select-clean::picker-icon {
 @media (hover: hover) and (pointer: fine) {
   .ui-card-interactive:hover {
     transform: translateY(-2px);
-    border-color: #b5c5bc;
-    box-shadow: 0 10px 24px -14px rgba(4, 35, 25, 0.2);
+    border-color: #c9b974;
+    box-shadow: 0 12px 26px -14px rgba(10, 11, 13, 0.24);
   }
 }
 
@@ -171,6 +178,6 @@ select.select-clean::picker-icon {
 }
 
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: #c5cec8;
+  background: #c7c7c0;
   border-radius: 9999px;
 }
