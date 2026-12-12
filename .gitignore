@@ -12,11 +12,12 @@ dist
 dist-ssr
 *.local
 
-# Environment & Firebase local cache
+# Environment, Firebase & Vercel local cache
 .env
 .env.*
 !.env.example
 .firebase/
+.vercel/
 
 # Editor directories and files
 .vscode/*
