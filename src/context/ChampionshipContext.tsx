@@ -10,11 +10,11 @@ import {
 import { BOLETIM_16_CHAMPIONSHIP_ID } from '../data/boletim16'
 import { configuredFirebaseProjectId, isFirebaseConfigured } from '../services/firebase'
 import {
-  fetchDatasetsFromFirestore,
   loadLocalDatasets,
   removeAthleteFirestore,
   resetLocalToBoletim16,
   saveLocalDatasets,
+  subscribeToFirestoreDatasets,
   syncDatasetToFirestore,
   upsertAthleteFirestore,
   upsertChampionshipFirestore,
@@ -149,13 +149,12 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     saveLocalDatasets(datasets)
   }, [datasets])
 
-  // Attempt initial Firestore load if configured
+  // Real-time Firestore subscription (live scores, goals, cards & rosters without page refresh)
   useEffect(() => {
     if (!isFirebaseConfigured) return
-    let cancelled = false
-    fetchDatasetsFromFirestore()
-      .then((remote) => {
-        if (cancelled || !remote) return
+
+    const unsubscribe = subscribeToFirestoreDatasets(
+      (remote) => {
         if (remote.length > 0) {
           setDatasets(remote)
           setActiveChampionshipId((curr) =>
@@ -168,18 +167,19 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           lastSyncAt: new Date().toISOString(),
           lastError: null,
         }))
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        const msg = err instanceof Error ? err.message : 'Falha ao conectar no Firestore.'
+      },
+      (err) => {
+        const msg = err.message || 'Falha ao escutar atualizações em tempo real no Firestore.'
         setConnection((prev) => ({
           ...prev,
           mode: 'local_offline',
           lastError: msg,
         }))
-      })
+      },
+    )
+
     return () => {
-      cancelled = true
+      unsubscribe()
     }
   }, [])
 

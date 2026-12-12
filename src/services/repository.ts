@@ -3,9 +3,11 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  onSnapshot,
   setDoc,
   writeBatch,
   type DocumentData,
+  type Unsubscribe,
 } from 'firebase/firestore'
 import { createBoletim16Dataset } from '../data/boletim16'
 import type {
@@ -133,6 +135,158 @@ export async function fetchDatasetsFromFirestore(): Promise<ChampionshipDataset[
   }
 
   return results
+}
+
+/**
+ * Subscribes in real time (Firestore `onSnapshot`) to all championships and their
+ * `teams`, `athletes`, and `matches` subcollections. Emits only complete datasets
+ * once all three subcollections of a championship have delivered their initial state.
+ */
+export function subscribeToFirestoreDatasets(
+  onUpdate: (datasets: ChampionshipDataset[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const { db } = getFirebaseServices()
+  if (!isFirebaseConfigured || !db) {
+    return () => {}
+  }
+
+  interface LiveChampEntry {
+    championship: Championship
+    teams: Team[]
+    athletes: Athlete[]
+    matches: Match[]
+    teamsReady: boolean
+    athletesReady: boolean
+    matchesReady: boolean
+    unsubTeams: Unsubscribe
+    unsubAthletes: Unsubscribe
+    unsubMatches: Unsubscribe
+  }
+
+  const entries = new Map<string, LiveChampEntry>()
+  let active = true
+
+  const emitIfReady = () => {
+    if (!active) return
+    if (entries.size === 0) {
+      onUpdate([])
+      return
+    }
+
+    const readyList: ChampionshipDataset[] = []
+    for (const entry of entries.values()) {
+      if (entry.teamsReady && entry.athletesReady && entry.matchesReady) {
+        readyList.push({
+          championship: entry.championship,
+          teams: entry.teams,
+          athletes: entry.athletes,
+          matches: entry.matches,
+        })
+      }
+    }
+
+    // Only emit when all currently listed championships have loaded their subcollections
+    if (readyList.length === entries.size) {
+      readyList.sort((a, b) =>
+        b.championship.createdAt.localeCompare(a.championship.createdAt),
+      )
+      onUpdate(readyList)
+    }
+  }
+
+  const handleErr = (err: Error) => {
+    if (!active) return
+    onError?.(err)
+  }
+
+  const unsubRoot = onSnapshot(
+    collection(db, 'championships'),
+    (champSnap) => {
+      if (!active) return
+
+      const currentIds = new Set<string>()
+      for (const champDoc of champSnap.docs) {
+        const champId = champDoc.id
+        const champData = champDoc.data() as Championship
+        currentIds.add(champId)
+
+        const existing = entries.get(champId)
+        if (existing) {
+          existing.championship = champData
+        } else {
+          const entry: LiveChampEntry = {
+            championship: champData,
+            teams: [],
+            athletes: [],
+            matches: [],
+            teamsReady: false,
+            athletesReady: false,
+            matchesReady: false,
+            unsubTeams: () => {},
+            unsubAthletes: () => {},
+            unsubMatches: () => {},
+          }
+
+          entry.unsubTeams = onSnapshot(
+            collection(db, 'championships', champId, 'teams'),
+            (snap) => {
+              entry.teams = snap.docs.map((d) => d.data() as Team)
+              entry.teamsReady = true
+              emitIfReady()
+            },
+            handleErr,
+          )
+
+          entry.unsubAthletes = onSnapshot(
+            collection(db, 'championships', champId, 'athletes'),
+            (snap) => {
+              entry.athletes = snap.docs.map((d) => d.data() as Athlete)
+              entry.athletesReady = true
+              emitIfReady()
+            },
+            handleErr,
+          )
+
+          entry.unsubMatches = onSnapshot(
+            collection(db, 'championships', champId, 'matches'),
+            (snap) => {
+              entry.matches = snap.docs.map((d) => d.data() as Match)
+              entry.matchesReady = true
+              emitIfReady()
+            },
+            handleErr,
+          )
+
+          entries.set(champId, entry)
+        }
+      }
+
+      // Clean up listeners for removed championships
+      for (const [id, entry] of entries.entries()) {
+        if (!currentIds.has(id)) {
+          entry.unsubTeams()
+          entry.unsubAthletes()
+          entry.unsubMatches()
+          entries.delete(id)
+        }
+      }
+
+      emitIfReady()
+    },
+    handleErr,
+  )
+
+  return () => {
+    active = false
+    unsubRoot()
+    for (const entry of entries.values()) {
+      entry.unsubTeams()
+      entry.unsubAthletes()
+      entry.unsubMatches()
+    }
+    entries.clear()
+  }
 }
 
 /**
