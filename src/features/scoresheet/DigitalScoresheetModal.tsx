@@ -1145,7 +1145,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                   onClick={() => setMobileSide('home')}
                   className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
                     mobileSide === 'home'
-                      ? 'bg-pitch-950 text-white shadow-xs'
+                      ? 'bg-pitch-950 text-white shadow-xs dark:bg-gold-500 dark:text-pitch-950'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -1165,7 +1165,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                   onClick={() => setMobileSide('away')}
                   className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
                     mobileSide === 'away'
-                      ? 'bg-pitch-950 text-white shadow-xs'
+                      ? 'bg-pitch-950 text-white shadow-xs dark:bg-gold-500 dark:text-pitch-950'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -1360,7 +1360,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
             <button
               type="button"
               onClick={() => handleSave('live')}
-              className="ui-press inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500 bg-gold-100 px-3 text-xs font-extrabold text-pitch-950 hover:bg-gold-500 sm:px-4 sm:text-sm cursor-pointer"
+              className="ui-press inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500 bg-gold-100 px-3 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 sm:px-4 sm:text-sm cursor-pointer"
               title="Publica o placar e os lances ao vivo no portal sem encerrar o jogo"
             >
               <Save className="h-4 w-4 shrink-0" />

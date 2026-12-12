@@ -281,7 +281,7 @@ export function MatchFixtureCard({
                 e.stopPropagation()
                 onShareMatch(match.id)
               }}
-              className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-gold-100/80 px-3 text-xs font-extrabold text-pitch-950 hover:bg-gold-500 cursor-pointer"
+              className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-gold-100/90 px-3 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>Compartilhar</span>

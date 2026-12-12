@@ -3,16 +3,21 @@ import {
   ChevronDown,
   ClipboardCheck,
   Database,
+  Download,
   Lock,
   LogOut,
+  Moon,
   SlidersHorizontal,
+  Sun,
   Trophy,
 } from 'lucide-react'
 import { AdminLoginGate } from './components/auth/AdminLoginGate'
+import { InstallPwaBanner, usePwaInstall } from './components/ui/InstallPwaPrompt'
 import { ShareMatchCardModal } from './components/ui/ShareMatchCardModal'
 import { ToastContainer } from './components/ui/ToastContainer'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ChampionshipProvider, useChampionship } from './context/ChampionshipContext'
+import { ThemeProvider, useTheme } from './context/ThemeContext'
 import { AdminPanelView } from './features/admin/AdminPanelView'
 import { PublicPortalView } from './features/public/PublicPortalView'
 import { DigitalScoresheetModal } from './features/scoresheet/DigitalScoresheetModal'
@@ -20,6 +25,13 @@ import { ScoresheetHubView } from './features/scoresheet/ScoresheetHubView'
 import { isFirebaseConfigured } from './services/firebase'
 
 type AppSection = 'public' | 'scoresheet' | 'admin'
+
+function getInitialSection(): AppSection {
+  if (typeof window === 'undefined') return 'public'
+  const tab = new URLSearchParams(window.location.search).get('tab')
+  if (tab === 'scoresheet' || tab === 'admin' || tab === 'public') return tab
+  return 'public'
+}
 
 function LafpeShell() {
   const {
@@ -30,7 +42,9 @@ function LafpeShell() {
     connection,
   } = useChampionship()
   const { user, isAdmin, signOut } = useAuth()
-  const [section, setSection] = useState<AppSection>('public')
+  const { isDark, toggleTheme } = useTheme()
+  const pwa = usePwaInstall()
+  const [section, setSection] = useState<AppSection>(getInitialSection)
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null)
   const [shareMatchId, setShareMatchId] = useState<string | null>(null)
 
@@ -47,8 +61,8 @@ function LafpeShell() {
 
   const authButtonClass = connection.configured
     ? isAdmin
-      ? 'border-pitch-200 bg-pitch-50 text-pitch-800'
-      : 'border-gold-500/40 bg-gold-100/80 text-gold-800'
+      ? 'border-qual-600/35 bg-qual-100 text-qual-700'
+      : 'border-gold-500/50 bg-gold-100 text-gold-800'
     : 'border-border bg-surface text-ink-muted hover:text-ink'
 
   const authLabel = !connection.configured ? 'Local' : isAdmin ? 'Admin' : 'Entrar'
@@ -101,11 +115,11 @@ function LafpeShell() {
                     onClick={() => setSection(item.id)}
                     className={`ui-press inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold cursor-pointer ${
                       active
-                        ? 'bg-pitch-950 text-white shadow-xs'
+                        ? 'bg-pitch-950 text-white shadow-xs dark:bg-gold-500 dark:text-pitch-950'
                         : 'text-ink-muted hover:bg-card hover:text-ink'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${active ? 'text-gold-400' : ''}`} />
+                    <Icon className={`h-4 w-4 ${active ? 'text-gold-400 dark:text-pitch-950' : ''}`} />
                     <span>{item.label}</span>
                   </button>
                 )
@@ -137,6 +151,21 @@ function LafpeShell() {
                   className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-ink-muted"
                 />
               </div>
+
+              {/* Light / Dark Theme Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink hover:border-gold-500/60 hover:bg-subtle cursor-pointer md:h-10 md:w-10"
+                title={isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
+                aria-label={isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
+              >
+                {isDark ? (
+                  <Sun className="h-4 w-4 text-gold-400" />
+                ) : (
+                  <Moon className="h-4 w-4 text-ink-muted" />
+                )}
+              </button>
 
               {/* Auth / Mode Pill (visible on both mobile & desktop) */}
               <button
@@ -206,6 +235,16 @@ function LafpeShell() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-12">
+        <InstallPwaBanner
+          canInstall={pwa.canInstall}
+          dismissed={pwa.dismissed}
+          iosDevice={pwa.iosDevice}
+          iosGuideOpen={pwa.iosGuideOpen}
+          onCloseIosGuide={() => pwa.setIosGuideOpen(false)}
+          onInstall={() => void pwa.triggerInstall()}
+          onDismiss={pwa.dismissBanner}
+        />
+
         {section === 'public' && (
           <PublicPortalView
             onOpenScoresheet={(matchId) => setActiveMatchId(matchId)}
@@ -235,18 +274,30 @@ function LafpeShell() {
             <span>{activeDataset.championship.instagramHandle}</span> •{' '}
             <span className="tabular-nums">{activeDataset.championship.contactPhone}</span>
           </p>
-          <p>
-            Desenvolvido por{' '}
-            <a
-              href="https://somosdigitallab.site"
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-pitch-800 underline-offset-2 hover:underline"
-            >
-              Digital Lab
-            </a>{' '}
-            • Banco principal: Firebase Firestore
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            {pwa.canInstall && (
+              <button
+                type="button"
+                onClick={() => void pwa.triggerInstall()}
+                className="ui-press inline-flex items-center gap-1.5 rounded-lg border border-gold-500/50 bg-gold-100 px-2.5 py-1 text-xs font-bold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Instalar app
+              </button>
+            )}
+            <p>
+              Desenvolvido por{' '}
+              <a
+                href="https://somosdigitallab.site"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-gold-800 underline-offset-2 hover:underline"
+              >
+                Digital Lab
+              </a>{' '}
+              • Banco principal: Firebase Firestore
+            </p>
+          </div>
         </div>
       </footer>
 
@@ -265,7 +316,7 @@ function LafpeShell() {
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={`ui-press relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
-                  active ? 'text-pitch-900' : 'text-ink-muted'
+                  active ? 'text-ink dark:text-gold-400' : 'text-ink-muted'
                 }`}
               >
                 {active && (
@@ -276,7 +327,7 @@ function LafpeShell() {
                 )}
                 <span
                   className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-pitch-950 text-gold-400' : ''
+                    active ? 'bg-pitch-950 text-gold-400 dark:bg-gold-500 dark:text-pitch-950' : ''
                   }`}
                 >
                   <Icon className="h-4.5 w-4.5" />
@@ -307,10 +358,12 @@ function LafpeShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ChampionshipProvider>
-        <LafpeShell />
-      </ChampionshipProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <ChampionshipProvider>
+          <LafpeShell />
+        </ChampionshipProvider>
+      </AuthProvider>
+    </ThemeProvider>
   )
 }

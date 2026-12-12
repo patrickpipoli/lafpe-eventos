@@ -36,8 +36,8 @@ export function FilterChipRail<T extends string>({
         const active = opt.value === value
         const activeStyle =
           tone === 'pitch'
-            ? 'border-pitch-900 bg-pitch-900 text-white shadow-xs'
-            : 'border-pitch-950 bg-pitch-950 text-white shadow-xs'
+            ? 'border-pitch-900 bg-pitch-900 text-white shadow-xs dark:border-gold-500 dark:bg-gold-500 dark:text-pitch-950'
+            : 'border-pitch-950 bg-pitch-950 text-white shadow-xs dark:border-gold-500 dark:bg-gold-500 dark:text-pitch-950'
         const idleStyle =
           'border-border bg-card text-ink-muted hover:border-pitch-600/40 hover:text-ink'
 
@@ -57,7 +57,9 @@ export function FilterChipRail<T extends string>({
             {opt.count !== undefined && (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
-                  active ? 'bg-white/15 text-white' : 'bg-subtle text-ink-muted'
+                  active
+                    ? 'bg-white/15 text-white dark:bg-pitch-950/15 dark:text-pitch-950'
+                    : 'bg-subtle text-ink-muted'
                 }`}
               >
                 {opt.count}

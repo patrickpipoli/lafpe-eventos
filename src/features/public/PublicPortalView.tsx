@@ -530,7 +530,7 @@ export function PublicPortalView({
                 onClick={() => setActiveTab(tab.id)}
                 className={`ui-press flex h-11 min-w-0 items-center justify-center rounded-xl px-3 text-center text-sm font-bold leading-tight cursor-pointer ${
                   isActive
-                    ? 'bg-pitch-950 text-white shadow-xs'
+                    ? 'bg-pitch-950 text-white shadow-xs dark:bg-gold-500 dark:text-pitch-950'
                     : 'text-ink-muted hover:bg-subtle hover:text-ink'
                 }`}
               >
@@ -584,7 +584,7 @@ export function PublicPortalView({
           <section className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-pitch-700" />
+                <Trophy className="h-5 w-5 text-gold-800" />
                 <h2 className="text-lg font-bold text-ink">
                   {overviewFixtures.title}
                 </h2>
@@ -593,7 +593,7 @@ export function PublicPortalView({
               <button
                 type="button"
                 onClick={() => setActiveTab('matches')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-pitch-700 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-gold-800 hover:underline cursor-pointer"
               >
                 Ver chaveamento e jogos
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -647,7 +647,7 @@ export function PublicPortalView({
                 <button
                   type="button"
                   onClick={() => setActiveTab('standings')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-pitch-700 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-gold-800 hover:underline cursor-pointer"
                 >
                   Tabela completa
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -658,7 +658,7 @@ export function PublicPortalView({
                 {groupSnapshots.map(({ group, rows }) => (
                   <div key={group.id} className="p-4">
                     <div className="mb-2.5 flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-pitch-800">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-gold-800">
                         {group.name}
                       </h3>
                       <span className="text-[11px] text-ink-soft">
@@ -708,13 +708,13 @@ export function PublicPortalView({
             <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs lg:col-span-5">
               <div className="flex items-center justify-between gap-2 border-b border-border bg-surface/60 px-4 py-3.5 sm:px-5">
                 <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-                  <Award className="h-4 w-4 text-pitch-700" />
+                  <Award className="h-4 w-4 text-gold-800" />
                   Top 5 Artilheiros
                 </h2>
                 <button
                   type="button"
                   onClick={() => setActiveTab('stats')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-pitch-700 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-gold-800 hover:underline cursor-pointer"
                 >
                   Lista completa
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -758,7 +758,7 @@ export function PublicPortalView({
                       </div>
 
                       <div className="shrink-0 text-right tabular-nums">
-                        <span className="font-score text-2xl font-bold leading-none text-pitch-800">
+                        <span className="font-score text-2xl font-bold leading-none text-gold-800">
                           {row.goals}
                         </span>
                         <span className="block text-[10px] font-semibold uppercase text-ink-soft">
