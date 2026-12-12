@@ -557,6 +557,11 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
       ? String(match.awayPenalties)
       : '',
   )
+  const [showPenalties, setShowPenalties] = useState(
+    () =>
+      (match.homePenalties !== null && match.homePenalties !== undefined) ||
+      (match.awayPenalties !== null && match.awayPenalties !== undefined),
+  )
   const [status, setStatus] = useState<MatchStatus>(() => match.status)
   const [events, setEvents] = useState<MatchEvent[]>(() => match.events.map((e) => ({ ...e })))
   const [notes, setNotes] = useState(() => match.notes ?? '')
@@ -809,6 +814,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
     const validPenalties =
       needsPenalties && parsedHomePen !== null && parsedAwayPen !== null
 
+    setStatus(targetStatus)
     saveScoresheet(activeDataset.championship.id, match.id, {
       homeScore,
       awayScore,
@@ -818,7 +824,10 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
       events,
       notes: notes.trim() || undefined,
     })
-    onClose()
+
+    if (targetStatus === 'finished') {
+      onClose()
+    }
   }
 
   const homeSuspendedCount = homeAthletes.filter((a) => disciplineMap.get(a.id)?.isSuspended).length
@@ -842,303 +851,364 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
         className="ui-enter flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-surface shadow-2xl sm:h-[92vh] sm:rounded-2xl sm:border sm:border-border"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* HEADER & LIVE SCOREBOARD */}
-        <header className="stadium-surface shrink-0 border-b border-pitch-800/80 px-3.5 py-2.5 text-white sm:px-6 sm:py-4">
-          {/* Meta row */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h2
-                  id="scoresheet-modal-title"
-                  className="truncate text-sm font-bold text-white sm:text-base"
-                >
-                  {match.roundLabel}
-                </h2>
-                {match.bracketSlot && (
-                  <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-score text-[11px] font-bold tracking-wider text-gold-400">
-                    {match.bracketSlot}
-                  </span>
-                )}
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-pitch-100/80 sm:mt-1 sm:text-xs">
+        {/* COMPACT PINNED TOP BAR — stays slim (~54px) so mobile roster has maximum space */}
+        <header className="stadium-surface flex shrink-0 items-center justify-between gap-2 border-b border-gold-500/30 px-3.5 py-2.5 text-white sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            {match.bracketSlot && (
+              <span className="shrink-0 rounded-md bg-gold-500 px-2 py-0.5 font-score text-xs font-extrabold tracking-wider text-pitch-950">
+                {match.bracketSlot}
+              </span>
+            )}
+            <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-white/15 bg-pitch-900/90 px-2.5 py-1 font-score text-base font-bold leading-none tabular-nums">
+              <span className="text-white/90">{homeTeam.shortName}</span>
+              <span className="text-gold-400">
+                {homeScore} × {awayScore}
+              </span>
+              <span className="text-white/90">{awayTeam.shortName}</span>
+            </div>
+            {status === 'live' && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-card px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                Ao vivo
+              </span>
+            )}
+            <span className="hidden truncate text-xs font-semibold text-white/75 md:inline">
+              {match.roundLabel} · {match.venue}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar súmula"
+            className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </header>
+
+        {/* SCROLLABLE BODY — Scoreboard + Status + Penalties scroll cleanly with the roster */}
+        <div className="scroll-thin flex-1 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-4">
+          {/* SCOREBOARD & MATCH CONTROL CARD */}
+          <section
+            aria-labelledby="scoresheet-modal-title"
+            className="stadium-surface mb-4 overflow-hidden rounded-2xl border border-pitch-800/80 p-3.5 text-white shadow-sm sm:p-5"
+          >
+            {/* Match Metadata */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+              <h2
+                id="scoresheet-modal-title"
+                className="font-display text-sm font-bold text-white sm:text-base"
+              >
+                {match.roundLabel}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-white/75 sm:text-xs">
                 <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5 shrink-0" />
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-gold-400" />
                   {formatMatchDayLabel(match.scheduledDate)}
                   {match.scheduledTime ? ` · ${match.scheduledTime}` : ''}
                 </span>
-                <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{match.venue}</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-gold-400" />
+                  {match.venue}
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fechar súmula"
-              className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 sm:h-10 sm:w-10 cursor-pointer"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {/* Match Status Toggle */}
-          <div className="mt-2 flex justify-center sm:mt-2.5 sm:justify-start">
-            <div
-              role="group"
-              aria-label="Status da partida"
-              className="inline-grid w-full max-w-sm grid-cols-3 rounded-xl border border-white/10 bg-pitch-900/85 p-1"
-            >
-              {statusOptions.map((opt) => {
-                const active = status === opt.value
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setStatus(opt.value)}
-                    className={`ui-press inline-flex min-h-[34px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold sm:gap-1.5 sm:px-2 sm:text-xs cursor-pointer ${
-                      active
-                        ? opt.value === 'live'
-                          ? 'bg-red-card text-white shadow-xs'
-                          : opt.value === 'finished'
-                            ? 'bg-pitch-500 text-white shadow-xs'
-                            : 'bg-white text-pitch-950 shadow-xs'
-                        : 'text-pitch-100/75 hover:text-white'
-                    }`}
-                  >
-                    {opt.value === 'live' && active && (
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white animate-pulse" />
-                    )}
-                    {opt.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Live Scoreboard — 360px safe: min-w-0 columns + line-clamp-2 names + un-squishable score & controls */}
-          <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-white/10 bg-pitch-900/70 px-2.5 py-2.5 sm:mt-3 sm:gap-5 sm:px-5 sm:py-3">
-            {/* Home Team */}
-            <div className="flex min-w-0 flex-col items-center gap-1.5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-              <div className="order-2 flex shrink-0 items-center gap-1 sm:order-1">
-                <button
-                  type="button"
-                  onClick={() => setHomeScore((s) => Math.max(0, s - 1))}
-                  aria-label={`Diminuir placar de ${homeTeam.name}`}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 active:scale-[0.95] cursor-pointer"
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHomeScore((s) => s + 1)
-                    if (status === 'scheduled') setStatus('live')
-                  }}
-                  aria-label={`Aumentar placar de ${homeTeam.name}`}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 active:scale-[0.95] cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
+            {/* Match Status Toggle */}
+            <div className="mt-3 flex justify-center">
+              <div
+                role="group"
+                aria-label="Status da partida"
+                className="inline-grid w-full max-w-md grid-cols-3 rounded-xl border border-white/10 bg-pitch-900/90 p-1"
+              >
+                {statusOptions.map((opt) => {
+                  const active = status === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setStatus(opt.value)}
+                      className={`ui-press inline-flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold cursor-pointer ${
+                        active
+                          ? opt.value === 'live'
+                            ? 'bg-red-card text-white shadow-xs'
+                            : opt.value === 'finished'
+                              ? 'bg-qual-600 text-white shadow-xs'
+                              : 'bg-gold-500 text-pitch-950 shadow-xs'
+                          : 'text-white/70 hover:text-white'
+                      }`}
+                    >
+                      {opt.value === 'live' && active && (
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white animate-pulse" />
+                      )}
+                      {opt.label}
+                    </button>
+                  )
+                })}
               </div>
-              <div className="order-1 flex min-w-0 flex-col items-center gap-1 sm:order-2 sm:flex-row sm:justify-end sm:gap-2.5">
+            </div>
+
+            {/* Symmetric Live Scoreboard */}
+            <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-white/10 bg-pitch-900/75 px-3 py-3.5 sm:gap-5 sm:px-6 sm:py-4">
+              {/* Home Team */}
+              <div className="flex min-w-0 flex-col items-center gap-2">
+                <TeamBadge team={homeTeam} size="md" />
                 <span
                   title={homeTeam.name}
-                  className="order-2 line-clamp-2 break-words text-center text-[11px] font-bold leading-tight text-white sm:order-1 sm:text-right sm:text-sm md:text-base"
+                  className="line-clamp-2 min-h-[2rem] text-center font-display text-xs font-bold leading-snug text-white sm:text-sm"
                 >
                   {homeTeam.name}
                 </span>
-                <div className="order-1 shrink-0 sm:order-2">
-                  <TeamBadge team={homeTeam} size="sm" />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setHomeScore((s) => Math.max(0, s - 1))}
+                    aria-label={`Diminuir placar de ${homeTeam.name}`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white hover:bg-white/15 active:scale-[0.95] cursor-pointer"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHomeScore((s) => s + 1)
+                      if (status === 'scheduled') setStatus('live')
+                    }}
+                    aria-label={`Aumentar placar de ${homeTeam.name}`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-500/40 bg-gold-500/15 text-gold-400 hover:bg-gold-500/25 active:scale-[0.95] cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
-            </div>
 
-            {/* Score Digits */}
-            <div className="flex shrink-0 items-center gap-1.5 px-0.5 sm:gap-3 sm:px-2">
-              <span className="font-score text-4xl font-bold leading-none tabular-nums text-white sm:text-5xl">
-                {homeScore}
-              </span>
-              <span className="font-score text-xl font-semibold text-pitch-100/50 sm:text-3xl">
-                ×
-              </span>
-              <span className="font-score text-4xl font-bold leading-none tabular-nums text-white sm:text-5xl">
-                {awayScore}
-              </span>
-            </div>
-
-            {/* Away Team */}
-            <div className="flex min-w-0 flex-col items-center gap-1.5 sm:flex-row sm:items-center sm:justify-start sm:gap-3">
-              <div className="flex min-w-0 flex-col items-center gap-1 sm:flex-row sm:justify-start sm:gap-2.5">
-                <div className="shrink-0">
-                  <TeamBadge team={awayTeam} size="sm" />
+              {/* Score Digits */}
+              <div className="flex shrink-0 flex-col items-center px-1 sm:px-3">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <span className="font-score text-5xl font-extrabold leading-none tabular-nums text-white sm:text-6xl">
+                    {homeScore}
+                  </span>
+                  <span className="font-score text-2xl font-bold text-gold-400/80 sm:text-3xl">
+                    ×
+                  </span>
+                  <span className="font-score text-5xl font-extrabold leading-none tabular-nums text-white sm:text-6xl">
+                    {awayScore}
+                  </span>
                 </div>
+                <span className="mt-1.5 text-[10px] font-bold uppercase tracking-widest text-white/50">
+                  Placar
+                </span>
+              </div>
+
+              {/* Away Team */}
+              <div className="flex min-w-0 flex-col items-center gap-2">
+                <TeamBadge team={awayTeam} size="md" />
                 <span
                   title={awayTeam.name}
-                  className="line-clamp-2 break-words text-center text-[11px] font-bold leading-tight text-white sm:text-left sm:text-sm md:text-base"
+                  className="line-clamp-2 min-h-[2rem] text-center font-display text-xs font-bold leading-snug text-white sm:text-sm"
                 >
                   {awayTeam.name}
                 </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setAwayScore((s) => Math.max(0, s - 1))}
-                  aria-label={`Diminuir placar de ${awayTeam.name}`}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 active:scale-[0.95] cursor-pointer"
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAwayScore((s) => s + 1)
-                    if (status === 'scheduled') setStatus('live')
-                  }}
-                  aria-label={`Aumentar placar de ${awayTeam.name}`}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 active:scale-[0.95] cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Knockout Penalties Row when tied */}
-          {needsPenalties && (
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-card/40 bg-pitch-900/95 px-3 py-2">
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-gold-500/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold-100">
-                  Pênaltis
-                </span>
                 <div className="flex items-center gap-1.5">
-                  <label className="sr-only" htmlFor="home-penalties-input">
-                    Pênaltis {homeTeam.shortName}
-                  </label>
-                  <input
-                    id="home-penalties-input"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={50}
-                    value={homePenalties}
-                    onChange={(e) => setHomePenalties(e.target.value)}
-                    placeholder="0"
-                    className="h-9 w-14 rounded-lg border border-white/20 bg-pitch-950 text-center font-score text-xl font-bold tabular-nums text-white placeholder:text-white/35 focus:border-amber-card focus:outline-none"
-                  />
-                  <span className="font-score text-base font-bold text-white/60">×</span>
-                  <label className="sr-only" htmlFor="away-penalties-input">
-                    Pênaltis {awayTeam.shortName}
-                  </label>
-                  <input
-                    id="away-penalties-input"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={50}
-                    value={awayPenalties}
-                    onChange={(e) => setAwayPenalties(e.target.value)}
-                    placeholder="0"
-                    className="h-9 w-14 rounded-lg border border-white/20 bg-pitch-950 text-center font-score text-xl font-bold tabular-nums text-white placeholder:text-white/35 focus:border-amber-card focus:outline-none"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setAwayScore((s) => Math.max(0, s - 1))}
+                    aria-label={`Diminuir placar de ${awayTeam.name}`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white hover:bg-white/15 active:scale-[0.95] cursor-pointer"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAwayScore((s) => s + 1)
+                      if (status === 'scheduled') setStatus('live')
+                    }}
+                    aria-label={`Aumentar placar de ${awayTeam.name}`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-500/40 bg-gold-500/15 text-gold-400 hover:bg-gold-500/25 active:scale-[0.95] cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
-
-              {penaltyWinnerTeam ? (
-                <p className="text-xs font-semibold text-pitch-100">
-                  Avança no chaveamento:{' '}
-                  <strong className="text-white">{penaltyWinnerTeam.name}</strong>
-                </p>
-              ) : (
-                <p className="text-xs font-medium text-gold-100">
-                  Empate no mata-mata: informe os pênaltis para avançar o vencedor.
-                </p>
-              )}
             </div>
-          )}
-        </header>
 
-        {/* SCROLLABLE BODY */}
-        <div className="scroll-thin flex-1 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-4">
-          {/* Quick Minute Toolbar + Mobile Team Switch */}
-          <div className="mb-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-2xs">
-              <Clock className="h-4 w-4 shrink-0 text-pitch-700" />
-              <label htmlFor="scoresheet-minute-input" className="shrink-0 text-xs font-bold text-ink">
-                Minuto (opc.)
-              </label>
-              <input
-                id="scoresheet-minute-input"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={150}
-                value={minuteInput}
-                onChange={(e) => setMinuteInput(e.target.value)}
-                placeholder="Ex: 34"
-                className="h-8 w-20 rounded-lg border border-border bg-surface px-2 text-center text-sm font-semibold tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:bg-card focus:outline-none"
-              />
-              {minuteInput && (
+            {/* Knockout Penalties — Opt-in compact toggle when tied, centered broadcast panel when open */}
+            {needsPenalties && (
+              <div className="mt-3">
+                {!showPenalties ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowPenalties(true)}
+                    className="ui-press flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-gold-500/45 bg-gold-500/10 px-3 text-xs font-bold text-gold-400 hover:bg-gold-500/15 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Empate no mata-mata — informar pênaltis
+                  </button>
+                ) : (
+                  <div className="rounded-xl border border-gold-500/40 bg-pitch-950/90 px-3.5 py-3 text-center">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="w-6" aria-hidden="true" />
+                      <span className="font-display text-[11px] font-extrabold uppercase tracking-widest text-gold-400">
+                        Disputa de Pênaltis
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHomePenalties('')
+                          setAwayPenalties('')
+                          setShowPenalties(false)
+                        }}
+                        aria-label="Ocultar pênaltis"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-white/55 hover:bg-white/10 hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-center gap-2.5 sm:gap-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-score text-sm font-bold tracking-wide text-white/80">
+                          {homeTeam.shortName}
+                        </span>
+                        <label className="sr-only" htmlFor="home-penalties-input">
+                          Pênaltis {homeTeam.shortName}
+                        </label>
+                        <input
+                          id="home-penalties-input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={50}
+                          value={homePenalties}
+                          onChange={(e) => setHomePenalties(e.target.value)}
+                          placeholder="0"
+                          className="h-11 w-16 rounded-xl border border-white/25 bg-pitch-900 text-center font-score text-2xl font-extrabold tabular-nums text-white placeholder:text-white/40 focus:border-gold-500 focus:ring-1 focus:ring-gold-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <span className="font-score text-xl font-bold text-gold-400">×</span>
+
+                      <div className="flex items-center gap-2">
+                        <label className="sr-only" htmlFor="away-penalties-input">
+                          Pênaltis {awayTeam.shortName}
+                        </label>
+                        <input
+                          id="away-penalties-input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={50}
+                          value={awayPenalties}
+                          onChange={(e) => setAwayPenalties(e.target.value)}
+                          placeholder="0"
+                          className="h-11 w-16 rounded-xl border border-white/25 bg-pitch-900 text-center font-score text-2xl font-extrabold tabular-nums text-white placeholder:text-white/40 focus:border-gold-500 focus:ring-1 focus:ring-gold-500 focus:outline-none"
+                        />
+                        <span className="font-score text-sm font-bold tracking-wide text-white/80">
+                          {awayTeam.shortName}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="mt-2 text-xs font-medium text-white/75">
+                      {penaltyWinnerTeam ? (
+                        <>
+                          Avança no chaveamento:{' '}
+                          <strong className="font-bold text-gold-400">
+                            {penaltyWinnerTeam.name}
+                          </strong>
+                        </>
+                      ) : (
+                        'Digite o placar dos pênaltis para avançar o vencedor automaticamente.'
+                      )}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Sticky Mobile Team Switch + Minute Input */}
+          <div className="sticky top-0 z-20 -mx-3.5 mb-3.5 border-b border-border/80 bg-surface/95 px-3.5 py-2 backdrop-blur-sm sm:static sm:mx-0 sm:border-b-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              {/* Mobile 2-button Segmented Team Switch */}
+              <div
+                role="tablist"
+                aria-label="Selecionar equipe"
+                className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-subtle p-1 lg:hidden"
+              >
                 <button
                   type="button"
-                  onClick={() => setMinuteInput('')}
-                  aria-label="Limpar minuto"
-                  className="rounded p-1 text-ink-soft hover:text-ink cursor-pointer"
+                  role="tab"
+                  aria-selected={mobileSide === 'home'}
+                  onClick={() => setMobileSide('home')}
+                  className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
+                    mobileSide === 'home'
+                      ? 'bg-pitch-950 text-white shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <TeamBadge team={homeTeam} size="xs" />
+                  <span className="truncate">{homeTeam.shortName}</span>
+                  {homeSuspendedCount > 0 && (
+                    <span className="shrink-0 rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                      {homeSuspendedCount}
+                    </span>
+                  )}
                 </button>
-              )}
-              <span className="hidden text-[11px] text-ink-soft md:inline">
-                Aplica ao próximo toque e limpa sozinho
-              </span>
-            </div>
 
-            {/* Mobile 2-button Segmented Team Switch */}
-            <div
-              role="tablist"
-              aria-label="Selecionar equipe"
-              className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-subtle p-1 lg:hidden"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileSide === 'home'}
-                onClick={() => setMobileSide('home')}
-                className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
-                  mobileSide === 'home'
-                    ? 'bg-card text-ink shadow-xs ring-1 ring-border'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <TeamBadge team={homeTeam} size="xs" />
-                <span className="truncate">{homeTeam.shortName}</span>
-                {homeSuspendedCount > 0 && (
-                  <span className="shrink-0 rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                    {homeSuspendedCount}
-                  </span>
-                )}
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileSide === 'away'}
+                  onClick={() => setMobileSide('away')}
+                  className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
+                    mobileSide === 'away'
+                      ? 'bg-pitch-950 text-white shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <TeamBadge team={awayTeam} size="xs" />
+                  <span className="truncate">{awayTeam.shortName}</span>
+                  {awaySuspendedCount > 0 && (
+                    <span className="shrink-0 rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                      {awaySuspendedCount}
+                    </span>
+                  )}
+                </button>
+              </div>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileSide === 'away'}
-                onClick={() => setMobileSide('away')}
-                className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
-                  mobileSide === 'away'
-                    ? 'bg-card text-ink shadow-xs ring-1 ring-border'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <TeamBadge team={awayTeam} size="xs" />
-                <span className="truncate">{awayTeam.shortName}</span>
-                {awaySuspendedCount > 0 && (
-                  <span className="shrink-0 rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                    {awaySuspendedCount}
-                  </span>
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 shadow-2xs">
+                <Clock className="h-4 w-4 shrink-0 text-gold-800" />
+                <label htmlFor="scoresheet-minute-input" className="shrink-0 text-xs font-bold text-ink">
+                  Minuto (opc.)
+                </label>
+                <input
+                  id="scoresheet-minute-input"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={150}
+                  value={minuteInput}
+                  onChange={(e) => setMinuteInput(e.target.value)}
+                  placeholder="Ex: 34"
+                  className="h-8 w-20 rounded-lg border border-border bg-surface px-2 text-center text-sm font-semibold tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-950 focus:bg-card focus:outline-none"
+                />
+                {minuteInput && (
+                  <button
+                    type="button"
+                    onClick={() => setMinuteInput('')}
+                    aria-label="Limpar minuto"
+                    className="rounded p-1 text-ink-soft hover:text-ink cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 )}
-              </button>
+                <span className="hidden text-[11px] text-ink-soft md:inline">
+                  Aplica ao próximo toque e limpa sozinho
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1257,52 +1327,54 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
               </ul>
             )}
           </section>
+          {/* MATCH OBSERVATIONS (inside scroll body so mobile footer stays ultra-compact) */}
+          <section className="mt-4 rounded-2xl border border-border bg-card p-3.5 shadow-2xs sm:p-4">
+            <label
+              htmlFor="scoresheet-notes-input"
+              className="block text-xs font-bold text-ink"
+            >
+              Observações da súmula (opcional)
+            </label>
+            <input
+              id="scoresheet-notes-input"
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Ex.: Ocorrências, arbitragem ou relatório complementar..."
+              className="mt-2 h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-950 focus:bg-card focus:outline-none"
+            />
+          </section>
         </div>
 
-        {/* STICKY FOOTER ACTION BAR */}
-        <footer className="shrink-0 border-t border-border bg-card px-3.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-10px_rgba(6,44,32,0.12)] sm:px-6">
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex-1 lg:max-w-md">
-              <label htmlFor="scoresheet-notes-input" className="sr-only">
-                Observações da súmula
-              </label>
-              <input
-                id="scoresheet-notes-input"
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Observações da súmula (opcional)..."
-                className="min-h-[40px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:bg-card focus:outline-none"
-              />
-            </div>
+        {/* ULTRA-COMPACT STICKY FOOTER ACTION BAR */}
+        <footer className="shrink-0 border-t border-border bg-card px-3.5 pt-2.5 pb-[calc(0.65rem+env(safe-area-inset-bottom))] shadow-[0_-6px_18px_-12px_rgba(10,11,13,0.18)] sm:px-6 sm:py-3">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="ui-press hidden min-h-[44px] whitespace-nowrap rounded-xl border border-border bg-card px-4 text-sm font-bold text-ink-muted hover:bg-subtle sm:inline-flex sm:items-center sm:justify-center cursor-pointer"
+            >
+              Fechar
+            </button>
 
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="ui-press min-h-[42px] whitespace-nowrap rounded-xl border border-border bg-card px-3 text-xs font-bold text-ink-muted hover:bg-subtle sm:px-4 sm:text-sm cursor-pointer"
-              >
-                Cancelar
-              </button>
+            <button
+              type="button"
+              onClick={() => handleSave('live')}
+              className="ui-press inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500 bg-gold-100 px-3 text-xs font-extrabold text-pitch-950 hover:bg-gold-500 sm:px-4 sm:text-sm cursor-pointer"
+              title="Publica o placar e os lances ao vivo no portal sem encerrar o jogo"
+            >
+              <Save className="h-4 w-4 shrink-0" />
+              <span>Salvar ao vivo</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => handleSave('live')}
-                className="ui-press inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-pitch-700/30 bg-pitch-50 px-2.5 text-xs font-bold text-pitch-900 hover:bg-pitch-100 sm:px-3.5 sm:text-sm cursor-pointer"
-              >
-                <Save className="h-4 w-4 shrink-0" />
-                Salvar em andamento
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSave('finished')}
-                className="ui-press col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-pitch-700 px-4 text-xs font-bold text-white hover:bg-pitch-800 sm:col-span-1 sm:text-sm cursor-pointer"
-              >
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                Encerrar e salvar súmula
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleSave('finished')}
+              className="ui-press inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-pitch-950 px-3 text-xs font-extrabold text-gold-400 hover:bg-pitch-800 sm:px-4 sm:text-sm cursor-pointer"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>Encerrar jogo</span>
+            </button>
           </div>
         </footer>
       </div>
