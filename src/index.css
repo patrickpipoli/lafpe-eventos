@@ -42,25 +42,23 @@
   --color-qual-50: #f2fdf6;
 }
 
-/* Dark Mode Semantic Overrides — LAFPE Obsidian & Gold */
+/*
+ * Dark Mode Semantic Overrides — LAFPE Obsidian & Gold
+ * IMPORTANT: Never darken --color-pitch-50/100/200 or --color-gold-100 here,
+ * because those tokens are used as light text on dark stadium banners (`text-pitch-100`, `text-gold-100`).
+ * Dark-mode soft tinted backgrounds are overridden explicitly below via background-only selectors.
+ */
 .dark {
   color-scheme: dark;
   --color-surface: #0b0c0f;
   --color-card: #14161b;
   --color-subtle: #1d2027;
-  --color-border: #2a2e38;
+  --color-border: #2c313c;
   --color-ink: #f4f5f7;
-  --color-ink-muted: #a6acb8;
-  --color-ink-soft: #7d8492;
+  --color-ink-muted: #b0b6c2;
+  --color-ink-soft: #858c9b;
 
-  --color-pitch-200: #4d3e0d;
-  --color-pitch-100: #26200b;
-  --color-pitch-50: #19160b;
-
-  --color-gold-100: #2a2208;
   --color-gold-800: #ffd426;
-
-  --color-red-100: #331317;
   --color-red-800: #fca5a5;
 
   --color-qual-700: #4ade80;
@@ -111,13 +109,42 @@
     );
 }
 
-/* Dark mode subtle border visibility for dark-surface CTA buttons */
-.dark .bg-pitch-950,
-.dark .bg-pitch-900 {
-  box-shadow: inset 0 0 0 1px rgba(245, 196, 0, 0.2);
+/* Dark mode background-only soft tints (keeps text-pitch-100 / text-gold-100 crisp & bright!) */
+.dark .bg-gold-100,
+.dark .bg-gold-100\/90,
+.dark .bg-gold-100\/80 {
+  background-color: rgba(245, 196, 0, 0.16);
 }
 
-/* Dark mode high-contrast safeguard: dark brand accents become vivid LAFPE Gold */
+.dark .bg-gold-100\/45,
+.dark .bg-gold-100\/35 {
+  background-color: rgba(245, 196, 0, 0.1);
+}
+
+.dark .bg-pitch-100,
+.dark .bg-pitch-50,
+.dark .bg-pitch-50\/90,
+.dark .bg-pitch-50\/70,
+.dark .bg-pitch-50\/60 {
+  background-color: rgba(245, 196, 0, 0.11);
+}
+
+.dark .bg-red-50,
+.dark .bg-red-100,
+.dark .bg-red-100\/60,
+.dark .bg-red-100\/55,
+.dark .bg-red-100\/50,
+.dark .bg-red-100\/40,
+.dark .bg-red-100\/35 {
+  background-color: rgba(220, 38, 38, 0.18);
+}
+
+.dark .bg-pitch-950,
+.dark .bg-pitch-900 {
+  box-shadow: inset 0 0 0 1px rgba(245, 196, 0, 0.22);
+}
+
+/* Dark mode high-contrast text safeguard: dark charcoal brand text becomes bright LAFPE Gold */
 .dark .text-pitch-700,
 .dark .text-pitch-800,
 .dark .text-pitch-900 {

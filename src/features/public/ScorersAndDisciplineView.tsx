@@ -301,7 +301,7 @@ export function ScorersAndDisciplineView({
           onClick={() => setSubTab('scorers')}
           className={`ui-press flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm cursor-pointer ${
             subTab === 'scorers'
-              ? 'bg-card text-pitch-950 shadow-xs ring-1 ring-border'
+              ? 'bg-card text-ink shadow-xs ring-1 ring-border'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
@@ -316,7 +316,7 @@ export function ScorersAndDisciplineView({
           onClick={() => setSubTab('discipline')}
           className={`ui-press flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm cursor-pointer ${
             subTab === 'discipline'
-              ? 'bg-card text-pitch-950 shadow-xs ring-1 ring-border'
+              ? 'bg-card text-ink shadow-xs ring-1 ring-border'
               : 'text-ink-muted hover:text-ink'
           }`}
         >

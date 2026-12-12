@@ -19,10 +19,10 @@ export function ToastContainer() {
               : CheckCircle2
         const toneClasses =
           toast.tone === 'error'
-            ? 'border-red-200 bg-red-50 text-red-900'
+            ? 'border-red-card/40 bg-red-100 text-red-800'
             : toast.tone === 'info'
               ? 'border-border bg-card text-ink'
-              : 'border-pitch-200 bg-pitch-950 text-white'
+              : 'border-gold-500/40 bg-pitch-950 text-white'
 
         return (
           <div

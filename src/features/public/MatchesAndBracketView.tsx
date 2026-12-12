@@ -279,7 +279,7 @@ export function MatchesAndBracketView({
             <button
               type="button"
               onClick={() => onOpenScoresheet(match.id)}
-              className="ui-press inline-flex shrink-0 items-center gap-0.5 rounded-md bg-card px-2 py-0.5 text-[11px] font-bold text-pitch-800 ring-1 ring-border hover:border-pitch-700 hover:text-pitch-950 cursor-pointer"
+              className="ui-press inline-flex shrink-0 items-center gap-0.5 rounded-md bg-card px-2 py-0.5 text-[11px] font-bold text-pitch-800 ring-1 ring-border hover:border-pitch-700 hover:text-ink cursor-pointer"
             >
               <span>Súmula</span>
               <ChevronRight className="h-3 w-3" />

@@ -152,6 +152,19 @@ function LafpeShell() {
                 />
               </div>
 
+              {/* PWA Quick Install Icon Button (visible whenever not yet installed) */}
+              {!pwa.installed && (
+                <button
+                  type="button"
+                  onClick={() => void pwa.triggerInstall()}
+                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-500/50 bg-gold-100 text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer md:h-10 md:w-10"
+                  title="Instalar app da LAFPE"
+                  aria-label="Instalar app da LAFPE"
+                >
+                  <Download className="h-4 w-4" />
+                </button>
+              )}
+
               {/* Light / Dark Theme Toggle */}
               <button
                 type="button"
@@ -238,9 +251,10 @@ function LafpeShell() {
         <InstallPwaBanner
           canInstall={pwa.canInstall}
           dismissed={pwa.dismissed}
-          iosDevice={pwa.iosDevice}
-          iosGuideOpen={pwa.iosGuideOpen}
-          onCloseIosGuide={() => pwa.setIosGuideOpen(false)}
+          platform={pwa.platform}
+          hasNativePrompt={pwa.hasNativePrompt}
+          guideOpen={pwa.guideOpen}
+          onCloseGuide={() => pwa.setGuideOpen(false)}
           onInstall={() => void pwa.triggerInstall()}
           onDismiss={pwa.dismissBanner}
         />

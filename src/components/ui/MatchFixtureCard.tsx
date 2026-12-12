@@ -364,7 +364,7 @@ export function MatchFixtureCard({
               }}
               aria-label="Compartilhar card do jogo"
               title="Compartilhar card"
-              className="ui-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card text-ink-muted hover:border-gold-500 hover:bg-gold-100 hover:text-pitch-950 cursor-pointer"
+              className="ui-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card text-ink-muted hover:border-gold-500 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
             >
               <Share2 className="h-3.5 w-3.5" />
             </button>

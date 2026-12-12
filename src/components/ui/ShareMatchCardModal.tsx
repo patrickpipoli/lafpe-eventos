@@ -218,7 +218,7 @@ export function ShareMatchCardModal({ matchId, onClose }: ShareMatchCardModalPro
           <div className="mt-4 flex items-center justify-center rounded-2xl border border-border bg-surface p-3">
             {generating || !rendered ? (
               <div className="flex h-72 flex-col items-center justify-center gap-2 text-ink-muted">
-                <RefreshCw className="h-5 w-5 animate-spin text-pitch-950" />
+                <RefreshCw className="h-5 w-5 animate-spin text-ink" />
                 <span className="text-xs font-semibold">Gerando arte em alta definição...</span>
               </div>
             ) : (
