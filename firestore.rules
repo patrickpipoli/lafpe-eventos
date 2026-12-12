@@ -1,42 +1,539 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model — LAFPE Eventos Esportivos
+// ===============================================================
+//
+// Collection: championships/{championshipId}
+// Document ID: championshipId (must match `id` field)
+// Access: Public read (tournament portal); create/update/delete by LAFPE admins only.
+// Fields:
+//   - id: string (required, 1..100 chars, == championshipId, immutable)
+//   - name: string (required, 1..160 chars)
+//   - shortName: string (required, 1..80 chars)
+//   - city: string (required, 1..120 chars)
+//   - season: string (required, 1..20 chars)
+//   - realization: string (required, 1..160 chars)
+//   - organizer: string (required, 1..160 chars)
+//   - contactPhone: string (required, 1..40 chars - public institutional contact)
+//   - instagramHandle: string (required, 1..60 chars)
+//   - bulletinLabel: string | null (optional, <= 120 chars)
+//   - bulletinDate: string | null (optional, YYYY-MM-DD)
+//   - status: string (required, enum: 'draft' | 'group_stage' | 'knockout' | 'finished')
+//   - rules: map (required, ChampionshipRules with bounded int values)
+//   - groups: list (required, <= 32 GroupConfig items)
+//   - standingsMode: string (required, enum: 'official_bulletin' | 'computed')
+//   - officialStandings: map | null (optional, <= 32 group entries)
+//   - baselineOwnGoals: int (required, 0..500)
+//   - createdAt: string (required, ISO-8601 timestamp string, immutable)
+//   - updatedAt: string (required, ISO-8601 timestamp string)
+//
+// Subcollection: championships/{championshipId}/teams/{teamId}
+// Document ID: teamId (must match `id` field)
+// Access: Public read; create/update/delete by LAFPE admins only.
+// Fields:
+//   - id: string (required, 1..100 chars, == teamId, immutable)
+//   - championshipId: string (required, == championshipId, immutable)
+//   - groupId: string (required, 1..100 chars)
+//   - name: string (required, 1..120 chars)
+//   - shortName: string (required, 1..12 chars)
+//   - primaryColor: string (required, #RRGGBB hex)
+//   - accentColor: string (required, #RRGGBB hex)
+//
+// Subcollection: championships/{championshipId}/athletes/{athleteId}
+// Document ID: athleteId (must match `id` field)
+// Access: Public read; create/update/delete by LAFPE admins only.
+// Fields:
+//   - id: string (required, 1..140 chars, == athleteId, immutable)
+//   - championshipId: string (required, == championshipId, immutable)
+//   - teamId: string (required, 1..100 chars)
+//   - name: string (required, 1..140 chars)
+//   - role: string (required, enum: 'athlete' | 'staff')
+//   - shirtNumber: int | null (optional, 0..999)
+//   - position: string | null (optional, <= 60 chars)
+//   - registrationSource: string (required, enum: 'boletim_16' | 'pre_tournament' | 'mid_tournament' | 'match_scoresheet')
+//   - registeredAt: string (required, ISO-8601 timestamp string, immutable)
+//   - baselineGoals: int (required, 0..200)
+//   - baselineYellowCards: list (required, <= 50 BaselineCardEntry items)
+//   - baselineRedCards: list (required, <= 50 BaselineCardEntry items)
+//   - suspensions: list (required, <= 50 ActiveSuspension items)
+//
+// Subcollection: championships/{championshipId}/matches/{matchId}
+// Document ID: matchId (must match `id` field)
+// Access: Public read; create/update/delete by LAFPE admins only.
+// Fields:
+//   - id: string (required, 1..120 chars, == matchId, immutable)
+//   - championshipId: string (required, == championshipId, immutable)
+//   - stage: string (required, enum: 'group_stage' | 'quarter_final' | 'semi_final' | 'final' | 'third_place')
+//   - groupId: string | null (optional, 1..100 chars)
+//   - roundLabel: string (required, 1..120 chars)
+//   - bracketSlot: string | null (optional, enum: 'QF1'..'QF4', 'SF1', 'SF2', 'F1', 'TP1')
+//   - homeTeamId: string | null (required key, 1..100 chars if non-null)
+//   - awayTeamId: string | null (required key, 1..100 chars if non-null, != homeTeamId when both set)
+//   - homePlaceholder: string | null (optional, <= 80 chars)
+//   - awayPlaceholder: string | null (optional, <= 80 chars)
+//   - homeScore: int | null (required key, 0..99 if non-null; required int when status == 'finished')
+//   - awayScore: int | null (required key, 0..99 if non-null; required int when status == 'finished')
+//   - homePenalties: int | null (optional, 0..99)
+//   - awayPenalties: int | null (optional, 0..99)
+//   - scheduledDate: string | null (required key, YYYY-MM-DD if non-null)
+//   - scheduledTime: string | null (required key, HH:MM if non-null)
+//   - venue: string (required, 1..140 chars)
+//   - status: string (required, enum: 'scheduled' | 'live' | 'finished')
+//   - events: list (required, <= 200 MatchEvent items)
+//   - notes: string | null (optional, <= 1000 chars)
+//   - updatedAt: string (required, ISO-8601 timestamp string)
+//
+// Collection: admins/{userId}
+// Document ID: Firebase Auth UID of an authorized LAFPE administrator
+// Access: Only `get` by the authenticated owner (`uid == userId`).
+//         Never listable and never writable from client SDKs (manage via Admin SDK / Console).
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isSignedIn() {
+
+    // ===============================================================
+    // Authentication & Authorization Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
       return request.auth != null;
     }
 
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Trusted authority only: Firebase Auth custom claim (`role == 'admin'`)
+    // or server-managed allowlist document at `/admins/{uid}`.
+    // Guards `'role' in request.auth.token` to avoid CEL undefined-property errors.
     function isLafpeAdmin() {
-      return isSignedIn() && (
-        request.auth.token.role == 'admin' ||
+      return isAuthenticated() && (
+        ('role' in request.auth.token && request.auth.token.role == 'admin') ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
 
-    // Public read-only portal data; write restricted to LAFPE admins
+    function championshipExistsAfter(championshipId) {
+      return existsAfter(/databases/$(database)/documents/championships/$(championshipId));
+    }
+
+    // ===============================================================
+    // Schema & Primitive Validation Helper Functions
+    // ===============================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen);
+    }
+
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isOptionalNullableInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        data[field] == null ||
+        isIntInRange(data[field], minVal, maxVal);
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches("^#[0-9a-fA-F]{6}$");
+    }
+
+    // Format check for ISO-8601 timestamps (e.g. 2026-12-09T18:00:00.000Z)
+    function isValidIsoTimestamp(val) {
+      return val is string &&
+        val.size() >= 19 &&
+        val.size() <= 40 &&
+        val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$");
+    }
+
+    // Format check for ISO date strings (YYYY-MM-DD)
+    function isValidIsoDate(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    // Format check for 24-hour time strings (HH:MM)
+    function isValidTimeString(val) {
+      return val is string &&
+        val.size() == 5 &&
+        val.matches("^([01]\\d|2[0-3]):[0-5]\\d$");
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidChampionshipRules(rules) {
+      return rules is map &&
+        hasRequiredFields(rules, [
+          'pointsWin',
+          'pointsDraw',
+          'pointsLoss',
+          'yellowCardSuspensionLimit',
+          'redCardSuspensionGames',
+          'qualifiersPerGroupDefault'
+        ]) &&
+        hasOnlyAllowedFields(rules, [
+          'pointsWin',
+          'pointsDraw',
+          'pointsLoss',
+          'yellowCardSuspensionLimit',
+          'redCardSuspensionGames',
+          'qualifiersPerGroupDefault'
+        ]) &&
+        isIntInRange(rules.pointsWin, 0, 20) &&
+        isIntInRange(rules.pointsDraw, 0, 20) &&
+        isIntInRange(rules.pointsLoss, 0, 20) &&
+        isIntInRange(rules.yellowCardSuspensionLimit, 1, 20) &&
+        isIntInRange(rules.redCardSuspensionGames, 1, 20) &&
+        isIntInRange(rules.qualifiersPerGroupDefault, 1, 64);
+    }
+
+    function isValidGroupConfig(group) {
+      return group is map &&
+        hasRequiredFields(group, ['id', 'name', 'teamIds', 'qualifiersCount', 'eliminatedCount']) &&
+        hasOnlyAllowedFields(group, ['id', 'name', 'teamIds', 'qualifiersCount', 'eliminatedCount']) &&
+        isNonEmptyString(group.id, 1, 100) &&
+        isNonEmptyString(group.name, 1, 80) &&
+        group.teamIds is list && group.teamIds.size() <= 64 &&
+        isIntInRange(group.qualifiersCount, 1, 64) &&
+        isIntInRange(group.eliminatedCount, 0, 64);
+    }
+
+    function isValidChampionship(data, championshipId) {
+      return hasRequiredFields(data, [
+          'id',
+          'name',
+          'shortName',
+          'city',
+          'season',
+          'realization',
+          'organizer',
+          'contactPhone',
+          'instagramHandle',
+          'status',
+          'rules',
+          'groups',
+          'standingsMode',
+          'baselineOwnGoals',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id',
+          'name',
+          'shortName',
+          'city',
+          'season',
+          'realization',
+          'organizer',
+          'contactPhone',
+          'instagramHandle',
+          'bulletinLabel',
+          'bulletinDate',
+          'status',
+          'rules',
+          'groups',
+          'standingsMode',
+          'officialStandings',
+          'baselineOwnGoals',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isNonEmptyString(data.id, 1, 100) &&
+        data.id == championshipId &&
+        isNonEmptyString(data.name, 1, 160) &&
+        isNonEmptyString(data.shortName, 1, 80) &&
+        isNonEmptyString(data.city, 1, 120) &&
+        isNonEmptyString(data.season, 1, 20) &&
+        isNonEmptyString(data.realization, 1, 160) &&
+        isNonEmptyString(data.organizer, 1, 160) &&
+        isNonEmptyString(data.contactPhone, 1, 40) &&
+        isNonEmptyString(data.instagramHandle, 1, 60) &&
+        isOptionalNullableString(data, 'bulletinLabel', 0, 120) &&
+        (!('bulletinDate' in data) || data.bulletinDate == null || isValidIsoDate(data.bulletinDate)) &&
+        data.status in ['draft', 'group_stage', 'knockout', 'finished'] &&
+        isValidChampionshipRules(data.rules) &&
+        data.groups is list && data.groups.size() <= 32 &&
+        (data.groups.size() == 0 || isValidGroupConfig(data.groups[0])) &&
+        data.standingsMode in ['official_bulletin', 'computed'] &&
+        (!('officialStandings' in data) ||
+          data.officialStandings == null ||
+          (data.officialStandings is map && data.officialStandings.size() <= 32)) &&
+        isIntInRange(data.baselineOwnGoals, 0, 500) &&
+        isValidIsoTimestamp(data.createdAt) &&
+        isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidTeam(data, championshipId, teamId) {
+      return hasRequiredFields(data, [
+          'id',
+          'championshipId',
+          'groupId',
+          'name',
+          'shortName',
+          'primaryColor',
+          'accentColor'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id',
+          'championshipId',
+          'groupId',
+          'name',
+          'shortName',
+          'primaryColor',
+          'accentColor'
+        ]) &&
+        isNonEmptyString(data.id, 1, 100) &&
+        data.id == teamId &&
+        isNonEmptyString(data.championshipId, 1, 100) &&
+        data.championshipId == championshipId &&
+        isNonEmptyString(data.groupId, 1, 100) &&
+        isNonEmptyString(data.name, 1, 120) &&
+        isNonEmptyString(data.shortName, 1, 12) &&
+        isValidHexColor(data.primaryColor) &&
+        isValidHexColor(data.accentColor);
+    }
+
+    function isValidBaselineCardEntry(entry) {
+      return entry is map &&
+        hasRequiredFields(entry, ['id', 'date']) &&
+        hasOnlyAllowedFields(entry, ['id', 'date', 'served', 'servedDate', 'notes']) &&
+        isNonEmptyString(entry.id, 1, 160) &&
+        isNonEmptyString(entry.date, 1, 30) &&
+        (!('served' in entry) || entry.served == null || entry.served is bool) &&
+        isOptionalNullableString(entry, 'servedDate', 0, 30) &&
+        isOptionalNullableString(entry, 'notes', 0, 300);
+    }
+
+    function isValidActiveSuspension(susp) {
+      return susp is map &&
+        hasRequiredFields(susp, ['id', 'reason', 'gamesTotal', 'gamesRemaining', 'active']) &&
+        hasOnlyAllowedFields(susp, ['id', 'reason', 'gamesTotal', 'gamesRemaining', 'sourceDate', 'active']) &&
+        isNonEmptyString(susp.id, 1, 160) &&
+        isNonEmptyString(susp.reason, 1, 200) &&
+        isIntInRange(susp.gamesTotal, 1, 100) &&
+        isIntInRange(susp.gamesRemaining, 0, 100) &&
+        susp.gamesRemaining <= susp.gamesTotal &&
+        isOptionalNullableString(susp, 'sourceDate', 0, 30) &&
+        susp.active is bool;
+    }
+
+    function isValidAthlete(data, championshipId, athleteId) {
+      return hasRequiredFields(data, [
+          'id',
+          'championshipId',
+          'teamId',
+          'name',
+          'role',
+          'registrationSource',
+          'registeredAt',
+          'baselineGoals',
+          'baselineYellowCards',
+          'baselineRedCards',
+          'suspensions'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id',
+          'championshipId',
+          'teamId',
+          'name',
+          'role',
+          'shirtNumber',
+          'position',
+          'registrationSource',
+          'registeredAt',
+          'baselineGoals',
+          'baselineYellowCards',
+          'baselineRedCards',
+          'suspensions'
+        ]) &&
+        isNonEmptyString(data.id, 1, 140) &&
+        data.id == athleteId &&
+        isNonEmptyString(data.championshipId, 1, 100) &&
+        data.championshipId == championshipId &&
+        isNonEmptyString(data.teamId, 1, 100) &&
+        isNonEmptyString(data.name, 1, 140) &&
+        data.role in ['athlete', 'staff'] &&
+        isOptionalNullableInt(data, 'shirtNumber', 0, 999) &&
+        isOptionalNullableString(data, 'position', 0, 60) &&
+        data.registrationSource in ['boletim_16', 'pre_tournament', 'mid_tournament', 'match_scoresheet'] &&
+        isValidIsoTimestamp(data.registeredAt) &&
+        isIntInRange(data.baselineGoals, 0, 200) &&
+        data.baselineYellowCards is list && data.baselineYellowCards.size() <= 50 &&
+        (data.baselineYellowCards.size() == 0 || isValidBaselineCardEntry(data.baselineYellowCards[0])) &&
+        data.baselineRedCards is list && data.baselineRedCards.size() <= 50 &&
+        (data.baselineRedCards.size() == 0 || isValidBaselineCardEntry(data.baselineRedCards[0])) &&
+        data.suspensions is list && data.suspensions.size() <= 50 &&
+        (data.suspensions.size() == 0 || isValidActiveSuspension(data.suspensions[0]));
+    }
+
+    function isValidMatchEvent(ev) {
+      return ev is map &&
+        hasRequiredFields(ev, ['id', 'type', 'teamId', 'athleteName', 'createdAt']) &&
+        hasOnlyAllowedFields(ev, ['id', 'type', 'teamId', 'athleteId', 'athleteName', 'minute', 'notes', 'createdAt']) &&
+        isNonEmptyString(ev.id, 1, 120) &&
+        ev.type in ['goal', 'own_goal', 'yellow_card', 'red_card'] &&
+        isNonEmptyString(ev.teamId, 1, 100) &&
+        isOptionalNullableString(ev, 'athleteId', 1, 140) &&
+        isNonEmptyString(ev.athleteName, 1, 160) &&
+        isOptionalNullableInt(ev, 'minute', 0, 150) &&
+        isOptionalNullableString(ev, 'notes', 0, 300) &&
+        isValidIsoTimestamp(ev.createdAt);
+    }
+
+    function isValidMatch(data, championshipId, matchId) {
+      return hasRequiredFields(data, [
+          'id',
+          'championshipId',
+          'stage',
+          'roundLabel',
+          'homeTeamId',
+          'awayTeamId',
+          'homeScore',
+          'awayScore',
+          'scheduledDate',
+          'scheduledTime',
+          'venue',
+          'status',
+          'events',
+          'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id',
+          'championshipId',
+          'stage',
+          'groupId',
+          'roundLabel',
+          'bracketSlot',
+          'homeTeamId',
+          'awayTeamId',
+          'homePlaceholder',
+          'awayPlaceholder',
+          'homeScore',
+          'awayScore',
+          'homePenalties',
+          'awayPenalties',
+          'scheduledDate',
+          'scheduledTime',
+          'venue',
+          'status',
+          'events',
+          'notes',
+          'updatedAt'
+        ]) &&
+        isNonEmptyString(data.id, 1, 120) &&
+        data.id == matchId &&
+        isNonEmptyString(data.championshipId, 1, 100) &&
+        data.championshipId == championshipId &&
+        data.stage in ['group_stage', 'quarter_final', 'semi_final', 'final', 'third_place'] &&
+        isOptionalNullableString(data, 'groupId', 1, 100) &&
+        isNonEmptyString(data.roundLabel, 1, 120) &&
+        (!('bracketSlot' in data) ||
+          data.bracketSlot == null ||
+          data.bracketSlot in ['QF1', 'QF2', 'QF3', 'QF4', 'SF1', 'SF2', 'F1', 'TP1']) &&
+        (data.homeTeamId == null || isNonEmptyString(data.homeTeamId, 1, 100)) &&
+        (data.awayTeamId == null || isNonEmptyString(data.awayTeamId, 1, 100)) &&
+        (data.homeTeamId == null || data.awayTeamId == null || data.homeTeamId != data.awayTeamId) &&
+        isOptionalNullableString(data, 'homePlaceholder', 0, 80) &&
+        isOptionalNullableString(data, 'awayPlaceholder', 0, 80) &&
+        (data.homeScore == null || isIntInRange(data.homeScore, 0, 99)) &&
+        (data.awayScore == null || isIntInRange(data.awayScore, 0, 99)) &&
+        isOptionalNullableInt(data, 'homePenalties', 0, 99) &&
+        isOptionalNullableInt(data, 'awayPenalties', 0, 99) &&
+        (data.scheduledDate == null || isValidIsoDate(data.scheduledDate)) &&
+        (data.scheduledTime == null || isValidTimeString(data.scheduledTime)) &&
+        isNonEmptyString(data.venue, 1, 140) &&
+        data.status in ['scheduled', 'live', 'finished'] &&
+        (data.status != 'finished' || (data.homeScore is int && data.awayScore is int)) &&
+        data.events is list && data.events.size() <= 200 &&
+        (data.events.size() == 0 || isValidMatchEvent(data.events[0])) &&
+        isOptionalNullableString(data, 'notes', 0, 1000) &&
+        isValidIsoTimestamp(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public tournament portal data; writes restricted strictly to validated LAFPE admins.
     match /championships/{championshipId} {
       allow read: if true;
-      allow write: if isLafpeAdmin();
+      allow create: if isLafpeAdmin() &&
+        isValidChampionship(request.resource.data, championshipId);
+      allow update: if isLafpeAdmin() &&
+        isValidChampionship(request.resource.data, championshipId) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isLafpeAdmin();
 
       match /teams/{teamId} {
         allow read: if true;
-        allow write: if isLafpeAdmin();
+        allow create: if isLafpeAdmin() &&
+          championshipExistsAfter(championshipId) &&
+          isValidTeam(request.resource.data, championshipId, teamId);
+        allow update: if isLafpeAdmin() &&
+          isValidTeam(request.resource.data, championshipId, teamId) &&
+          areImmutableFieldsUnchanged(['id', 'championshipId']);
+        allow delete: if isLafpeAdmin();
       }
 
       match /athletes/{athleteId} {
         allow read: if true;
-        allow write: if isLafpeAdmin();
+        allow create: if isLafpeAdmin() &&
+          championshipExistsAfter(championshipId) &&
+          isValidAthlete(request.resource.data, championshipId, athleteId);
+        allow update: if isLafpeAdmin() &&
+          isValidAthlete(request.resource.data, championshipId, athleteId) &&
+          areImmutableFieldsUnchanged(['id', 'championshipId', 'registeredAt']);
+        allow delete: if isLafpeAdmin();
       }
 
       match /matches/{matchId} {
         allow read: if true;
-        allow write: if isLafpeAdmin();
+        allow create: if isLafpeAdmin() &&
+          championshipExistsAfter(championshipId) &&
+          isValidMatch(request.resource.data, championshipId, matchId);
+        allow update: if isLafpeAdmin() &&
+          isValidMatch(request.resource.data, championshipId, matchId) &&
+          areImmutableFieldsUnchanged(['id', 'championshipId']);
+        allow delete: if isLafpeAdmin();
       }
     }
 
+    // Admin allowlist: owner can verify their own admin status via `get`;
+    // never listable and never writable from client SDKs.
     match /admins/{userId} {
-      allow read: if isSignedIn() && request.auth.uid == userId;
-      allow write: if false;
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Explicit default deny for all unmatched paths.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

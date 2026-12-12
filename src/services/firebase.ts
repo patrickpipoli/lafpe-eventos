@@ -1,6 +1,10 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app'
 import { getAuth, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import {
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() ?? '',
@@ -32,7 +36,11 @@ export function getFirebaseServices(): {
 
   if (!cachedApp) {
     cachedApp = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig)
-    cachedDb = getFirestore(cachedApp)
+    try {
+      cachedDb = initializeFirestore(cachedApp, { ignoreUndefinedProperties: true })
+    } catch {
+      cachedDb = getFirestore(cachedApp)
+    }
     cachedAuth = getAuth(cachedApp)
   }
 
