@@ -11,7 +11,8 @@ import {
   ShieldAlert,
   Trophy,
 } from 'lucide-react'
-import { MatchStatusBadge } from '../../components/ui/StatusBadge'
+import { FilterChipRail } from '../../components/ui/FilterChipRail'
+import { MatchFixtureCard } from '../../components/ui/MatchFixtureCard'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { ComputedDisciplineRow, Match, Team } from '../../types/domain'
@@ -22,6 +23,7 @@ import {
   computeTopScorers,
   formatMatchDayLabel,
   formatShortBrDate,
+  getMatchWinnerTeamId,
 } from '../../utils/tournamentEngine'
 import { MatchesAndBracketView } from './MatchesAndBracketView'
 import { ScorersAndDisciplineView } from './ScorersAndDisciplineView'
@@ -82,6 +84,10 @@ export function PublicPortalView({
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null)
 
   const teamMap = useMemo(() => buildTeamMap(teams), [teams])
+  const groupNameMap = useMemo(
+    () => new Map(championship.groups.map((g) => [g.id, g.name])),
+    [championship.groups],
+  )
 
   const { scorers } = useMemo(
     () => computeTopScorers(activeDataset),
@@ -186,6 +192,84 @@ export function PublicPortalView({
     ? teamMap.get(spotlightMatch.awayTeamId) ?? null
     : null
   const spotlightSuspended = spotlightMatch ? getMatchSuspended(spotlightMatch) : []
+  const spotlightWinnerId = spotlightMatch ? getMatchWinnerTeamId(spotlightMatch) : null
+  const spotlightHasPenalties = Boolean(
+    spotlightMatch &&
+      spotlightMatch.homePenalties !== null &&
+      spotlightMatch.homePenalties !== undefined &&
+      spotlightMatch.awayPenalties !== null &&
+      spotlightMatch.awayPenalties !== undefined,
+  )
+
+  const renderSpotlightTeamRow = (
+    team: Team | null,
+    placeholder: string | undefined,
+    score: number | null,
+    penalties: number | null | undefined,
+    isWinner: boolean,
+  ) => {
+    const content = team ? (
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <TeamBadge team={team} size="sm" />
+        <span
+          className={`truncate text-sm leading-tight ${
+            isWinner ? 'font-extrabold text-white' : 'font-bold text-white/95'
+          }`}
+          title={team.name}
+        >
+          {team.name}
+        </span>
+      </div>
+    ) : (
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-dashed border-white/25 bg-white/5 font-score text-[11px] font-bold text-pitch-200/75">
+          ?
+        </span>
+        <span className="truncate text-xs font-semibold italic text-pitch-200/75">
+          {placeholder ?? 'A definir'}
+        </span>
+      </div>
+    )
+
+    return (
+      <div
+        className={`flex items-center justify-between gap-3 px-3 py-2.5 ${
+          isWinner ? 'bg-pitch-800/45' : ''
+        }`}
+      >
+        {team ? (
+          <button
+            type="button"
+            onClick={() => setSelectedTeam(team)}
+            className="group flex min-w-0 flex-1 items-center text-left hover:opacity-90 cursor-pointer"
+          >
+            {content}
+          </button>
+        ) : (
+          content
+        )}
+
+        <div className="flex shrink-0 items-baseline gap-1.5 font-score tabular-nums">
+          {spotlightHasPenalties && penalties !== null && penalties !== undefined && (
+            <span className="rounded bg-gold-500/20 px-1.5 py-0.5 text-[11px] font-bold leading-none text-gold-400">
+              ({penalties})
+            </span>
+          )}
+          <span
+            className={`min-w-[24px] text-right text-2xl leading-none ${
+              score !== null
+                ? isWinner
+                  ? 'font-extrabold text-gold-400'
+                  : 'font-bold text-white'
+                : 'font-semibold text-pitch-200/55'
+            }`}
+          >
+            {score !== null ? score : '—'}
+          </span>
+        </div>
+      </div>
+    )
+  }
 
   const tabs: Array<{ id: PortalTab; label: string }> = [
     { id: 'overview', label: 'Visão Geral' },
@@ -197,13 +281,17 @@ export function PublicPortalView({
   return (
     <div className="space-y-6">
       {/* STADIUM HEADER BANNER */}
-      <header className="relative overflow-hidden rounded-2xl bg-pitch-950 text-white shadow-sm ring-1 ring-white/10">
-        {/* Subtle geometric pitch lines accent (no violet, no gradient spam) */}
+      <header className="stadium-surface relative overflow-hidden rounded-2xl border border-pitch-800/80 text-white shadow-sm">
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-1 bg-gold-500"
+        />
+        {/* Subtle geometric pitch lines accent */}
         <svg
           aria-hidden="true"
           viewBox="0 0 800 320"
           preserveAspectRatio="xMidYMid slice"
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.09]"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.08]"
         >
           <rect
             x="24"
@@ -253,30 +341,30 @@ export function PublicPortalView({
 
         <div className="relative grid gap-5 p-5 sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-7">
           {/* Left: Championship title & institutional metadata */}
-          <div className="space-y-3 lg:col-span-7">
+          <div className="space-y-3.5 lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2">
               {bulletinBadge && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-pitch-100">
-                  <FileText className="h-3.5 w-3.5 text-gold-500" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/35 bg-gold-500/15 px-3 py-1 text-xs font-bold tracking-wide text-gold-100 tabular-nums">
+                  <FileText className="h-3.5 w-3.5 text-gold-400" />
                   {bulletinBadge}
                 </span>
               )}
-              <span className="inline-flex items-center rounded-full border border-pitch-500/35 bg-pitch-800/80 px-2.5 py-1 text-[11px] font-semibold text-pitch-100">
+              <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-pitch-100">
                 {championship.city}
               </span>
             </div>
 
-            <h1 className="text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
+            <h1 className="font-display text-2xl font-extrabold leading-[1.15] tracking-tight text-white sm:text-3xl lg:text-[2rem]">
               {championship.name}
             </h1>
 
-            <div className="space-y-1 text-xs text-pitch-100/85 sm:text-sm">
+            <div className="space-y-1 text-xs leading-relaxed text-pitch-100/85 sm:text-sm">
               <p>
-                <span className="font-semibold text-white">Realização:</span>{' '}
+                <span className="font-bold text-white">Realização:</span>{' '}
                 {championship.realization}
               </p>
               <p>
-                <span className="font-semibold text-white">Organização:</span>{' '}
+                <span className="font-bold text-white">Organização:</span>{' '}
                 {championship.organizer}
                 {championship.instagramHandle
                   ? ` • ${championship.instagramHandle}`
@@ -284,105 +372,88 @@ export function PublicPortalView({
               </p>
             </div>
 
-            <div className="pt-1">
+            <div className="pt-0.5">
               <button
                 type="button"
                 onClick={onNavigateAdmin}
-                className="ui-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/15"
+                className="ui-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 text-xs font-bold text-white hover:bg-white/15 cursor-pointer"
               >
-                <Settings2 className="h-3.5 w-3.5" />
+                <Settings2 className="h-3.5 w-3.5 text-gold-400" />
                 Painel da organização
               </button>
             </div>
           </div>
 
-          {/* Right: Featured Next Match Spotlight */}
+          {/* Right: Featured Next Match Spotlight (uniform 2-row scoreboard) */}
           {spotlightMatch && (
-            <div className="rounded-2xl border border-white/15 bg-pitch-900/90 p-4 lg:col-span-5">
+            <div className="rounded-2xl border border-white/15 bg-pitch-900/95 p-4 shadow-xs lg:col-span-5">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gold-500">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-gold-400">
+                  {spotlightMatch.status === 'live' && (
+                    <span className="h-2 w-2 rounded-full bg-pitch-500 animate-pulse" />
+                  )}
                   {spotlightMatch.status === 'live'
                     ? 'Em andamento agora'
                     : 'Próximo jogo em destaque'}
                 </span>
-                <span className="text-[11px] font-medium text-pitch-100/85">
-                  {spotlightMatch.roundLabel}
-                </span>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  {spotlightMatch.bracketSlot && (
+                    <span className="shrink-0 rounded bg-pitch-950 px-1.5 py-0.5 font-score text-[11px] font-bold tracking-wider text-gold-400">
+                      {spotlightMatch.bracketSlot}
+                    </span>
+                  )}
+                  <span className="truncate text-[11px] font-semibold text-pitch-100/85">
+                    {spotlightMatch.roundLabel}
+                  </span>
+                </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-pitch-100/90">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-pitch-100/90">
                 <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5 text-gold-500" />
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-gold-400" />
                   {formatMatchDayLabel(spotlightMatch.scheduledDate)}
                 </span>
                 {spotlightMatch.scheduledTime && (
-                  <span className="inline-flex items-center gap-1 tabular-nums">
-                    <Clock className="h-3.5 w-3.5 text-gold-500" />
+                  <span className="inline-flex items-center gap-1 font-bold text-white tabular-nums">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-gold-400" />
                     {spotlightMatch.scheduledTime}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-gold-500" />
-                  {spotlightMatch.venue}
+                <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-gold-400" />
+                  <span className="truncate">{spotlightMatch.venue}</span>
                 </span>
               </div>
 
-              <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                <div className="min-w-0">
-                  {spotlightHome ? (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTeam(spotlightHome)}
-                      className="flex w-full flex-col items-center gap-1.5 text-center hover:opacity-90"
-                    >
-                      <TeamBadge team={spotlightHome} size="md" />
-                      <span className="line-clamp-2 text-xs font-bold text-white">
-                        {spotlightHome.name}
-                      </span>
-                    </button>
-                  ) : (
-                    <span className="block text-center text-xs text-pitch-100/70">
-                      {spotlightMatch.homePlaceholder ?? 'A definir'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="rounded-xl bg-pitch-950/80 px-3 py-1.5 text-center font-score text-2xl font-bold leading-none text-white tabular-nums ring-1 ring-white/10">
-                  {spotlightMatch.homeScore !== null &&
-                  spotlightMatch.awayScore !== null
-                    ? `${spotlightMatch.homeScore} × ${spotlightMatch.awayScore}`
-                    : 'x'}
-                </div>
-
-                <div className="min-w-0">
-                  {spotlightAway ? (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTeam(spotlightAway)}
-                      className="flex w-full flex-col items-center gap-1.5 text-center hover:opacity-90"
-                    >
-                      <TeamBadge team={spotlightAway} size="md" />
-                      <span className="line-clamp-2 text-xs font-bold text-white">
-                        {spotlightAway.name}
-                      </span>
-                    </button>
-                  ) : (
-                    <span className="block text-center text-xs text-pitch-100/70">
-                      {spotlightMatch.awayPlaceholder ?? 'A definir'}
-                    </span>
-                  )}
-                </div>
+              <div className="mt-3 divide-y divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-pitch-950/75">
+                {renderSpotlightTeamRow(
+                  spotlightHome,
+                  spotlightMatch.homePlaceholder,
+                  spotlightMatch.homeScore,
+                  spotlightMatch.homePenalties,
+                  Boolean(spotlightWinnerId && spotlightHome && spotlightWinnerId === spotlightHome.id),
+                )}
+                {renderSpotlightTeamRow(
+                  spotlightAway,
+                  spotlightMatch.awayPlaceholder,
+                  spotlightMatch.awayScore,
+                  spotlightMatch.awayPenalties,
+                  Boolean(spotlightWinnerId && spotlightAway && spotlightWinnerId === spotlightAway.id),
+                )}
               </div>
 
               {spotlightSuspended.length > 0 && (
-                <p className="mt-3 rounded-lg border border-red-card/40 bg-red-800/35 px-2.5 py-1.5 text-[11px] text-red-100">
-                  <strong className="font-bold">
-                    {spotlightSuspended.length}{' '}
-                    {spotlightSuspended.length === 1 ? 'suspenso:' : 'suspensos:'}
-                  </strong>{' '}
-                  {spotlightSuspended
-                    .map((s) => formatPersonShort(s.athlete.name))
-                    .join(', ')}
+                <p className="mt-3 flex items-start gap-2 rounded-xl border border-red-card/45 bg-red-800/35 px-2.5 py-2 text-[11px] leading-snug text-red-100">
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-100" />
+                  <span className="min-w-0">
+                    <strong className="font-bold">
+                      {spotlightSuspended.length}{' '}
+                      {spotlightSuspended.length === 1 ? 'suspenso:' : 'suspensos:'}
+                    </strong>{' '}
+                    {spotlightSuspended
+                      .map((s) => `${formatPersonShort(s.athlete.name)} (${s.team.shortName})`)
+                      .join(', ')}
+                  </span>
                 </p>
               )}
 
@@ -390,7 +461,7 @@ export function PublicPortalView({
                 <button
                   type="button"
                   onClick={() => onOpenScoresheet(spotlightMatch.id)}
-                  className="ui-press flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-pitch-950 hover:bg-pitch-50"
+                  className="ui-press flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold text-pitch-950 hover:bg-pitch-50 cursor-pointer"
                 >
                   <ClipboardList className="h-4 w-4 text-pitch-800" />
                   Abrir súmula
@@ -401,14 +472,22 @@ export function PublicPortalView({
         </div>
       </header>
 
-      {/* SEGMENTED NAVIGATION TABS */}
-      <nav
-        aria-label="Seções do campeonato"
-        className="rounded-2xl border border-border bg-card p-1.5 shadow-xs"
-      >
+      {/* PORTAL NAVIGATION TABS: scrollable pill rail on mobile, 4-col segmented bar on sm+ */}
+      <nav aria-label="Seções do campeonato">
+        <div className="sm:hidden">
+          <FilterChipRail
+            options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
+            value={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Seções do campeonato"
+            tone="dark"
+            bleedMobile
+          />
+        </div>
+
         <div
           role="tablist"
-          className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+          className="hidden grid-cols-4 gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:grid"
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id
@@ -419,9 +498,9 @@ export function PublicPortalView({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`ui-press flex h-11 min-w-0 items-center justify-center rounded-xl px-2.5 text-center text-xs font-semibold leading-tight sm:text-sm ${
+                className={`ui-press flex h-11 min-w-0 items-center justify-center rounded-xl px-3 text-center text-sm font-bold leading-tight cursor-pointer ${
                   isActive
-                    ? 'bg-pitch-900 text-white shadow-xs'
+                    ? 'bg-pitch-950 text-white shadow-xs'
                     : 'text-ink-muted hover:bg-subtle hover:text-ink'
                 }`}
               >
@@ -504,110 +583,22 @@ export function PublicPortalView({
                   const away = match.awayTeamId
                     ? teamMap.get(match.awayTeamId) ?? null
                     : null
-                  const suspended = getMatchSuspended(match)
-                  const hasScore =
-                    match.homeScore !== null && match.awayScore !== null
+                  const groupLabel = match.groupId
+                    ? groupNameMap.get(match.groupId) ?? null
+                    : null
 
                   return (
-                    <article
+                    <MatchFixtureCard
                       key={match.id}
-                      className="ui-card-interactive flex flex-col justify-between rounded-2xl border border-border bg-card p-4 shadow-xs"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-pitch-800">
-                            {match.roundLabel}
-                          </span>
-                          <MatchStatusBadge status={match.status} />
-                        </div>
-
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar className="h-3.5 w-3.5 text-pitch-700" />
-                            {formatMatchDayLabel(match.scheduledDate)}
-                          </span>
-                          {match.scheduledTime && (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Clock className="h-3.5 w-3.5 text-pitch-700" />
-                              {match.scheduledTime}
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-pitch-700" />
-                            {match.venue}
-                          </span>
-                        </div>
-
-                        <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                          <div className="min-w-0">
-                            {home ? (
-                              <button
-                                type="button"
-                                onClick={() => setSelectedTeam(home)}
-                                className="group flex w-full items-center justify-end gap-2 text-right"
-                              >
-                                <span className="truncate text-xs font-bold text-ink group-hover:text-pitch-700 group-hover:underline sm:text-sm">
-                                  {home.name}
-                                </span>
-                                <TeamBadge team={home} size="sm" />
-                              </button>
-                            ) : (
-                              <span className="block text-right text-xs italic text-ink-soft">
-                                {match.homePlaceholder ?? 'A definir'}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="rounded-lg bg-surface px-2.5 py-1 text-center font-score text-xl font-bold leading-none text-ink tabular-nums ring-1 ring-border">
-                            {hasScore
-                              ? `${match.homeScore} × ${match.awayScore}`
-                              : 'x'}
-                          </div>
-
-                          <div className="min-w-0">
-                            {away ? (
-                              <button
-                                type="button"
-                                onClick={() => setSelectedTeam(away)}
-                                className="group flex w-full items-center gap-2 text-left"
-                              >
-                                <TeamBadge team={away} size="sm" />
-                                <span className="truncate text-xs font-bold text-ink group-hover:text-pitch-700 group-hover:underline sm:text-sm">
-                                  {away.name}
-                                </span>
-                              </button>
-                            ) : (
-                              <span className="block text-left text-xs italic text-ink-soft">
-                                {match.awayPlaceholder ?? 'A definir'}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {suspended.length > 0 && (
-                          <p className="mt-3 rounded-lg bg-red-100/55 px-2.5 py-1.5 text-[11px] text-red-800">
-                            <strong>
-                              {suspended.length}{' '}
-                              {suspended.length === 1 ? 'suspenso:' : 'suspensos:'}
-                            </strong>{' '}
-                            {suspended
-                              .map((row) => formatPersonShort(row.athlete.name))
-                              .join(', ')}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="mt-3.5 flex justify-end border-t border-border/70 pt-3">
-                        <button
-                          type="button"
-                          onClick={() => onOpenScoresheet(match.id)}
-                          className="ui-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:border-pitch-600/40 hover:bg-pitch-50 hover:text-pitch-800"
-                        >
-                          <ClipboardList className="h-3.5 w-3.5" />
-                          Abrir súmula
-                        </button>
-                      </div>
-                    </article>
+                      match={match}
+                      homeTeam={home}
+                      awayTeam={away}
+                      groupLabel={groupLabel}
+                      variant="featured"
+                      suspendedRows={getMatchSuspended(match)}
+                      onOpenScoresheet={onOpenScoresheet}
+                      onSelectTeam={setSelectedTeam}
+                    />
                   )
                 })}
               </div>

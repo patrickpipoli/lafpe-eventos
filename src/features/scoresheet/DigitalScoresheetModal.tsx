@@ -281,13 +281,13 @@ function TeamRosterPanel({
           </div>
         </div>
 
-        {/* Fast 1-tap sideline buttons: zero lag, min-h-[40px] touch targets */}
+        {/* Fast 1-tap sideline buttons: instant snap feedback, zero lag, min-h-[40px] touch targets */}
         <div className="flex shrink-0 items-center gap-1.5">
           {athlete.role === 'athlete' && (
             <button
               type="button"
               onClick={() => onRecordEvent(side, 'goal', athlete)}
-              className="ui-press inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg bg-pitch-700 px-3 text-xs font-bold text-white hover:bg-pitch-800 sm:flex-none cursor-pointer"
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg bg-pitch-700 px-3 text-xs font-bold text-white hover:bg-pitch-800 active:scale-[0.96] sm:flex-none cursor-pointer"
               aria-label={`Registrar gol de ${athlete.name}`}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -297,7 +297,7 @@ function TeamRosterPanel({
           <button
             type="button"
             onClick={() => onRecordEvent(side, 'yellow_card', athlete)}
-            className="ui-press inline-flex min-h-[40px] min-w-[52px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-amber-card/60 bg-gold-100 px-2.5 text-xs font-bold text-gold-800 hover:bg-amber-card/25 sm:flex-none cursor-pointer"
+            className="inline-flex min-h-[40px] min-w-[52px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-amber-card/60 bg-gold-100 px-2.5 text-xs font-bold text-gold-800 hover:bg-amber-card/25 active:scale-[0.96] sm:flex-none cursor-pointer"
             aria-label={`Cartão amarelo para ${athlete.name}`}
           >
             <CardGlyph color="yellow" />
@@ -306,7 +306,7 @@ function TeamRosterPanel({
           <button
             type="button"
             onClick={() => onRecordEvent(side, 'red_card', athlete)}
-            className="ui-press inline-flex min-h-[40px] min-w-[52px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-card/35 bg-red-100 px-2.5 text-xs font-bold text-red-800 hover:bg-red-200/80 sm:flex-none cursor-pointer"
+            className="inline-flex min-h-[40px] min-w-[52px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-card/35 bg-red-100 px-2.5 text-xs font-bold text-red-800 hover:bg-red-200/80 active:scale-[0.96] sm:flex-none cursor-pointer"
             aria-label={`Cartão vermelho para ${athlete.name}`}
           >
             <CardGlyph color="red" />
@@ -321,9 +321,9 @@ function TeamRosterPanel({
     <section className="flex flex-col rounded-2xl border border-border bg-card shadow-xs">
       {/* Team panel header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-subtle/50 px-3.5 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <TeamBadge team={team} size="sm" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h3 className="truncate text-sm font-bold text-ink">{team.name}</h3>
               <span className="shrink-0 rounded-md bg-card px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted ring-1 ring-border">
@@ -347,10 +347,10 @@ function TeamRosterPanel({
             setFormOpen((prev) => !prev)
             setFormError(null)
           }}
-          className="ui-press inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-pitch-700/25 bg-pitch-50 px-2.5 text-xs font-bold text-pitch-800 hover:bg-pitch-100 cursor-pointer"
+          className="ui-press inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-pitch-700/25 bg-pitch-50 px-2.5 text-xs font-bold text-pitch-800 hover:bg-pitch-100 cursor-pointer"
         >
-          <UserPlus className="h-3.5 w-3.5" />
-          {formOpen ? 'Fechar cadastro' : 'Inscrever atleta agora'}
+          <UserPlus className="h-3.5 w-3.5 shrink-0" />
+          {formOpen ? 'Fechar' : 'Inscrever atleta'}
         </button>
       </div>
 
@@ -360,14 +360,14 @@ function TeamRosterPanel({
           onSubmit={handleSubmitNewAthlete}
           className="border-b border-border bg-pitch-50/70 p-3 space-y-2.5"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1">
             <p className="text-xs font-bold text-pitch-900">
-              Inscrição rápida em súmula — {team.shortName}
+              Inscrição rápida — {team.shortName}
             </p>
             <span className="text-[11px] text-pitch-700">Pronto para gols e cartões na hora</span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_84px_120px]">
+          <div className="grid grid-cols-[96px_1fr] gap-2 sm:grid-cols-[1fr_84px_120px]">
             <input
               ref={nameInputRef}
               type="text"
@@ -377,7 +377,7 @@ function TeamRosterPanel({
                 if (formError) setFormError(null)
               }}
               placeholder="Nome completo do atleta *"
-              className="min-h-[40px] w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
+              className="col-span-2 min-h-[40px] w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none sm:col-span-1"
             />
             <input
               type="number"
@@ -424,7 +424,7 @@ function TeamRosterPanel({
 
       {/* Search + Own Goal action */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3.5 py-2.5">
-        <div className="relative min-w-[160px] flex-1">
+        <div className="relative min-w-[140px] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
           <input
             type="text"
@@ -448,11 +448,11 @@ function TeamRosterPanel({
         <button
           type="button"
           onClick={() => onRecordEvent(side, 'own_goal')}
-          className="ui-press inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink hover:border-pitch-600/40 hover:bg-pitch-50 cursor-pointer"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink hover:border-pitch-600/40 hover:bg-pitch-50 active:scale-[0.97] cursor-pointer"
           title={`Soma 1 gol contra a favor de ${team.name}`}
         >
           <Plus className="h-3.5 w-3.5 text-pitch-700" />
-          Gol contra (para {team.shortName})
+          Gol contra ({team.shortName})
         </button>
       </div>
 
@@ -466,7 +466,7 @@ function TeamRosterPanel({
                 : 'Nenhum atleta listado nesta equipe.'}
             </p>
             <p className="mt-1 text-xs text-ink-soft">
-              Use "Inscrever atleta agora" acima para incluir um jogador na hora.
+              Use &ldquo;Inscrever atleta&rdquo; acima para incluir um jogador na hora.
             </p>
           </div>
         ) : (
@@ -651,8 +651,8 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
           className="ui-enter w-full max-w-lg overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:rounded-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-start justify-between gap-3 bg-pitch-950 px-5 py-4 text-white">
-            <div>
+          <div className="stadium-surface flex items-start justify-between gap-3 border-b border-pitch-800/80 px-5 py-4 text-white">
+            <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-pitch-100/80">
                 {match.roundLabel}
               </p>
@@ -664,13 +664,13 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
               type="button"
               onClick={onClose}
               aria-label="Fechar"
-              className="ui-press inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              className="ui-press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-center gap-3 rounded-xl border border-border bg-surface px-4 py-4 text-center">
               <span className="text-sm font-bold text-ink">
                 {homeTeam?.name ?? match.homePlaceholder ?? 'Mandante a definir'}
@@ -843,10 +843,10 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER & LIVE SCOREBOARD */}
-        <header className="shrink-0 bg-pitch-950 px-3.5 py-3 text-white sm:px-6 sm:py-4">
+        <header className="stadium-surface shrink-0 border-b border-pitch-800/80 px-3.5 py-2.5 text-white sm:px-6 sm:py-4">
           {/* Meta row */}
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h2
                   id="scoresheet-modal-title"
@@ -855,20 +855,20 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                   {match.roundLabel}
                 </h2>
                 {match.bracketSlot && (
-                  <span className="rounded bg-white/10 px-1.5 py-0.5 font-score text-[11px] font-bold tracking-wider text-pitch-100">
+                  <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-score text-[11px] font-bold tracking-wider text-gold-400">
                     {match.bracketSlot}
                   </span>
                 )}
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-pitch-100/80 sm:text-xs">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-pitch-100/80 sm:mt-1 sm:text-xs">
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5 shrink-0" />
                   {formatMatchDayLabel(match.scheduledDate)}
                   {match.scheduledTime ? ` · ${match.scheduledTime}` : ''}
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate">
                   <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  {match.venue}
+                  <span className="truncate">{match.venue}</span>
                 </span>
               </div>
             </div>
@@ -877,18 +877,18 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
               type="button"
               onClick={onClose}
               aria-label="Fechar súmula"
-              className="ui-press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 sm:h-10 sm:w-10 cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
           {/* Match Status Toggle */}
-          <div className="mt-2.5 flex justify-center sm:justify-start">
+          <div className="mt-2 flex justify-center sm:mt-2.5 sm:justify-start">
             <div
               role="group"
               aria-label="Status da partida"
-              className="inline-grid w-full max-w-sm grid-cols-3 rounded-xl border border-white/10 bg-pitch-900/90 p-1"
+              className="inline-grid w-full max-w-sm grid-cols-3 rounded-xl border border-white/10 bg-pitch-900/85 p-1"
             >
               {statusOptions.map((opt) => {
                 const active = status === opt.value
@@ -897,7 +897,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                     key={opt.value}
                     type="button"
                     onClick={() => setStatus(opt.value)}
-                    className={`ui-press inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold cursor-pointer ${
+                    className={`ui-press inline-flex min-h-[34px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-bold sm:gap-1.5 sm:px-2 sm:text-xs cursor-pointer ${
                       active
                         ? opt.value === 'live'
                           ? 'bg-red-card text-white shadow-xs'
@@ -908,7 +908,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                     }`}
                   >
                     {opt.value === 'live' && active && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white animate-pulse" />
                     )}
                     {opt.label}
                   </button>
@@ -917,16 +917,16 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
             </div>
           </div>
 
-          {/* Live Scoreboard */}
-          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-white/10 bg-pitch-900/70 px-2.5 py-2.5 sm:gap-5 sm:px-5 sm:py-3">
+          {/* Live Scoreboard — 360px safe: min-w-0 columns + line-clamp-2 names + un-squishable score & controls */}
+          <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-white/10 bg-pitch-900/70 px-2.5 py-2.5 sm:mt-3 sm:gap-5 sm:px-5 sm:py-3">
             {/* Home Team */}
-            <div className="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-              <div className="order-2 flex items-center gap-1 sm:order-1">
+            <div className="flex min-w-0 flex-col items-center gap-1.5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+              <div className="order-2 flex shrink-0 items-center gap-1 sm:order-1">
                 <button
                   type="button"
                   onClick={() => setHomeScore((s) => Math.max(0, s - 1))}
                   aria-label={`Diminuir placar de ${homeTeam.name}`}
-                  className="ui-press inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 active:scale-[0.95] cursor-pointer"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -937,25 +937,30 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                     if (status === 'scheduled') setStatus('live')
                   }}
                   aria-label={`Aumentar placar de ${homeTeam.name}`}
-                  className="ui-press inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 active:scale-[0.95] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="order-1 flex min-w-0 items-center justify-end gap-2 sm:order-2">
-                <span className="truncate text-right text-xs font-bold text-white sm:text-base">
+              <div className="order-1 flex min-w-0 flex-col items-center gap-1 sm:order-2 sm:flex-row sm:justify-end sm:gap-2.5">
+                <span
+                  title={homeTeam.name}
+                  className="order-2 line-clamp-2 break-words text-center text-[11px] font-bold leading-tight text-white sm:order-1 sm:text-right sm:text-sm md:text-base"
+                >
                   {homeTeam.name}
                 </span>
-                <TeamBadge team={homeTeam} size="md" />
+                <div className="order-1 shrink-0 sm:order-2">
+                  <TeamBadge team={homeTeam} size="sm" />
+                </div>
               </div>
             </div>
 
             {/* Score Digits */}
-            <div className="flex items-center gap-2 px-1 sm:gap-3 sm:px-2">
+            <div className="flex shrink-0 items-center gap-1.5 px-0.5 sm:gap-3 sm:px-2">
               <span className="font-score text-4xl font-bold leading-none tabular-nums text-white sm:text-5xl">
                 {homeScore}
               </span>
-              <span className="font-score text-2xl font-semibold text-pitch-100/50 sm:text-3xl">
+              <span className="font-score text-xl font-semibold text-pitch-100/50 sm:text-3xl">
                 ×
               </span>
               <span className="font-score text-4xl font-bold leading-none tabular-nums text-white sm:text-5xl">
@@ -964,19 +969,24 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
             </div>
 
             {/* Away Team */}
-            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-start sm:gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <TeamBadge team={awayTeam} size="md" />
-                <span className="truncate text-left text-xs font-bold text-white sm:text-base">
+            <div className="flex min-w-0 flex-col items-center gap-1.5 sm:flex-row sm:items-center sm:justify-start sm:gap-3">
+              <div className="flex min-w-0 flex-col items-center gap-1 sm:flex-row sm:justify-start sm:gap-2.5">
+                <div className="shrink-0">
+                  <TeamBadge team={awayTeam} size="sm" />
+                </div>
+                <span
+                  title={awayTeam.name}
+                  className="line-clamp-2 break-words text-center text-[11px] font-bold leading-tight text-white sm:text-left sm:text-sm md:text-base"
+                >
                   {awayTeam.name}
                 </span>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setAwayScore((s) => Math.max(0, s - 1))}
                   aria-label={`Diminuir placar de ${awayTeam.name}`}
-                  className="ui-press inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white hover:bg-white/15 active:scale-[0.95] cursor-pointer"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -987,7 +997,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                     if (status === 'scheduled') setStatus('live')
                   }}
                   aria-label={`Aumentar placar de ${awayTeam.name}`}
-                  className="ui-press inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 active:scale-[0.95] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -1055,7 +1065,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
           <div className="mb-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-2xs">
               <Clock className="h-4 w-4 shrink-0 text-pitch-700" />
-              <label htmlFor="scoresheet-minute-input" className="text-xs font-bold text-ink">
+              <label htmlFor="scoresheet-minute-input" className="shrink-0 text-xs font-bold text-ink">
                 Minuto (opc.)
               </label>
               <input
@@ -1095,7 +1105,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                 role="tab"
                 aria-selected={mobileSide === 'home'}
                 onClick={() => setMobileSide('home')}
-                className={`ui-press flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
+                className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
                   mobileSide === 'home'
                     ? 'bg-card text-ink shadow-xs ring-1 ring-border'
                     : 'text-ink-muted hover:text-ink'
@@ -1104,7 +1114,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                 <TeamBadge team={homeTeam} size="xs" />
                 <span className="truncate">{homeTeam.shortName}</span>
                 {homeSuspendedCount > 0 && (
-                  <span className="rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  <span className="shrink-0 rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                     {homeSuspendedCount}
                   </span>
                 )}
@@ -1115,7 +1125,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                 role="tab"
                 aria-selected={mobileSide === 'away'}
                 onClick={() => setMobileSide('away')}
-                className={`ui-press flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
+                className={`ui-press flex min-h-[42px] min-w-0 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold cursor-pointer ${
                   mobileSide === 'away'
                     ? 'bg-card text-ink shadow-xs ring-1 ring-border'
                     : 'text-ink-muted hover:text-ink'
@@ -1124,7 +1134,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                 <TeamBadge team={awayTeam} size="xs" />
                 <span className="truncate">{awayTeam.shortName}</span>
                 {awaySuspendedCount > 0 && (
-                  <span className="rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  <span className="shrink-0 rounded-full bg-red-card px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                     {awaySuspendedCount}
                   </span>
                 )}
@@ -1213,7 +1223,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                       key={ev.id}
                       className="flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4"
                     >
-                      <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
                         <span className="w-9 shrink-0 text-center font-score text-sm font-bold tabular-nums text-ink-soft">
                           {ev.minute !== undefined ? `${ev.minute}'` : '—'}
                         </span>
@@ -1250,7 +1260,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
         </div>
 
         {/* STICKY FOOTER ACTION BAR */}
-        <footer className="shrink-0 border-t border-border bg-card px-3.5 py-3 shadow-[0_-4px_16px_-10px_rgba(6,44,32,0.12)] sm:px-6">
+        <footer className="shrink-0 border-t border-border bg-card px-3.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-10px_rgba(6,44,32,0.12)] sm:px-6">
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex-1 lg:max-w-md">
               <label htmlFor="scoresheet-notes-input" className="sr-only">
@@ -1270,7 +1280,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
               <button
                 type="button"
                 onClick={onClose}
-                className="ui-press min-h-[42px] rounded-xl border border-border bg-card px-4 text-xs font-bold text-ink-muted hover:bg-subtle sm:text-sm cursor-pointer"
+                className="ui-press min-h-[42px] whitespace-nowrap rounded-xl border border-border bg-card px-3 text-xs font-bold text-ink-muted hover:bg-subtle sm:px-4 sm:text-sm cursor-pointer"
               >
                 Cancelar
               </button>
@@ -1278,7 +1288,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
               <button
                 type="button"
                 onClick={() => handleSave('live')}
-                className="ui-press inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-pitch-700/30 bg-pitch-50 px-3.5 text-xs font-bold text-pitch-900 hover:bg-pitch-100 sm:text-sm cursor-pointer"
+                className="ui-press inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-pitch-700/30 bg-pitch-50 px-2.5 text-xs font-bold text-pitch-900 hover:bg-pitch-100 sm:px-3.5 sm:text-sm cursor-pointer"
               >
                 <Save className="h-4 w-4 shrink-0" />
                 Salvar em andamento
@@ -1287,7 +1297,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
               <button
                 type="button"
                 onClick={() => handleSave('finished')}
-                className="ui-press col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-pitch-700 px-4 text-xs font-bold text-white hover:bg-pitch-800 sm:col-span-1 sm:text-sm cursor-pointer"
+                className="ui-press col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-pitch-700 px-4 text-xs font-bold text-white hover:bg-pitch-800 sm:col-span-1 sm:text-sm cursor-pointer"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 Encerrar e salvar súmula

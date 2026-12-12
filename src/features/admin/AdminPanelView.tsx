@@ -17,6 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { FilterChipRail, type FilterChipOption } from '../../components/ui/FilterChipRail'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
@@ -156,16 +157,40 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
 
   const isFirestoreActive = connection.configured && connection.mode === 'firestore'
 
+  const adminTabOptions = useMemo<Array<FilterChipOption<AdminTab>>>(
+    () => [
+      {
+        value: 'overview',
+        label: 'Visão Geral & Grupos',
+        count: championship.groups.length,
+        icon: <Layers className="h-3.5 w-3.5 shrink-0" />,
+      },
+      {
+        value: 'rosters',
+        label: 'Atletas & Elencos',
+        count: athletes.length,
+        icon: <Users className="h-3.5 w-3.5 shrink-0" />,
+      },
+      {
+        value: 'matches',
+        label: 'Jogos & Mata-Mata',
+        count: matches.length,
+        icon: <CalendarDays className="h-3.5 w-3.5 shrink-0" />,
+      },
+    ],
+    [championship.groups.length, athletes.length, matches.length],
+  )
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Admin Header */}
-      <header className="rounded-2xl border border-border bg-pitch-900 p-5 text-white shadow-sm sm:p-6">
+      <header className="stadium-surface overflow-hidden rounded-2xl border border-pitch-800/80 p-4 text-white shadow-sm sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-gold-500">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-gold-400">
               Painel da Organização • LAFPE
             </p>
-            <h1 className="mt-1 text-xl font-bold leading-tight sm:text-2xl">
+            <h1 className="mt-1 text-xl font-bold leading-tight text-white sm:text-2xl">
               {championship.name}
             </h1>
             <p className="mt-1 text-xs text-pitch-100/80">
@@ -173,24 +198,26 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
             {user && (
-              <div className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-pitch-800/80 px-3 text-xs text-pitch-100">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-gold-500" />
-                <div className="min-w-0 leading-tight">
-                  <span className="block max-w-[180px] truncate font-semibold text-white">
-                    {user.email}
-                  </span>
-                  <span className="block text-[10px] text-pitch-100/75">
-                    {authoritySource === 'custom_claim'
-                      ? 'Autorizado via claim admin'
-                      : 'Autorizado via admins/{uid}'}
-                  </span>
+              <div className="flex min-h-[44px] w-full min-w-0 items-center justify-between gap-2.5 rounded-xl border border-white/15 bg-pitch-900/80 px-3 py-1.5 text-xs text-pitch-100 sm:w-auto">
+                <div className="flex min-w-0 items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-gold-400" />
+                  <div className="min-w-0 leading-tight">
+                    <span className="block truncate font-semibold text-white sm:max-w-[200px]">
+                      {user.email}
+                    </span>
+                    <span className="block truncate text-[10px] text-pitch-100/75">
+                      {authoritySource === 'custom_claim'
+                        ? 'Autorizado via claim admin'
+                        : 'Autorizado via admins/{uid}'}
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="ui-press ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
                   title="Sair da sessão administrativa"
                   aria-label="Sair"
                 >
@@ -201,37 +228,39 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
             <button
               type="button"
               onClick={() => setBuilderOpen(true)}
-              className="ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gold-500 px-4 text-sm font-bold text-pitch-950 hover:brightness-105"
+              className="ui-press inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gold-500 px-4 text-sm font-bold text-pitch-950 hover:bg-gold-400 sm:w-auto cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
-              Novo campeonato
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Novo campeonato</span>
             </button>
           </div>
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-xl border border-white/10 bg-pitch-800/70 px-3.5 py-2.5">
-            <span className="block text-[11px] text-pitch-100/75">Grupos</span>
-            <span className="font-score text-2xl font-bold leading-tight tabular-nums">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:grid-cols-4">
+          <div className="rounded-xl border border-white/10 bg-pitch-900/70 px-3.5 py-2.5">
+            <span className="block text-[11px] font-medium text-pitch-100/75">Grupos</span>
+            <span className="font-score text-2xl font-bold leading-tight text-white tabular-nums">
               {championship.groups.length}
             </span>
           </div>
-          <div className="rounded-xl border border-white/10 bg-pitch-800/70 px-3.5 py-2.5">
-            <span className="block text-[11px] text-pitch-100/75">Equipes</span>
-            <span className="font-score text-2xl font-bold leading-tight tabular-nums">
+          <div className="rounded-xl border border-white/10 bg-pitch-900/70 px-3.5 py-2.5">
+            <span className="block text-[11px] font-medium text-pitch-100/75">Equipes</span>
+            <span className="font-score text-2xl font-bold leading-tight text-white tabular-nums">
               {teams.length}
             </span>
           </div>
-          <div className="rounded-xl border border-white/10 bg-pitch-800/70 px-3.5 py-2.5">
-            <span className="block text-[11px] text-pitch-100/75">Inscritos</span>
-            <span className="font-score text-2xl font-bold leading-tight tabular-nums">
+          <div className="rounded-xl border border-white/10 bg-pitch-900/70 px-3.5 py-2.5">
+            <span className="block text-[11px] font-medium text-pitch-100/75">Inscritos</span>
+            <span className="font-score text-2xl font-bold leading-tight text-white tabular-nums">
               {athletes.length}
             </span>
           </div>
-          <div className="rounded-xl border border-white/10 bg-pitch-800/70 px-3.5 py-2.5">
-            <span className="block text-[11px] text-pitch-100/75">Jogos (encerrados)</span>
-            <span className="font-score text-2xl font-bold leading-tight tabular-nums">
+          <div className="rounded-xl border border-white/10 bg-pitch-900/70 px-3.5 py-2.5">
+            <span className="block text-[11px] font-medium text-pitch-100/75">
+              Jogos (encerrados)
+            </span>
+            <span className="font-score text-2xl font-bold leading-tight text-white tabular-nums">
               {matches.length}{' '}
               <span className="text-sm font-semibold text-pitch-100/75">
                 ({finishedMatchesCount})
@@ -241,45 +270,25 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
         </div>
       </header>
 
-      {/* Sub-navigation Tabs */}
-      <nav
-        aria-label="Seções do painel administrativo"
-        className="flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-2"
-      >
-        {(
-          [
-            { id: 'overview', label: 'Visão Geral & Grupos', icon: Layers },
-            { id: 'rosters', label: 'Atletas & Elencos', icon: Users },
-            { id: 'matches', label: 'Jogos & Mata-Mata', icon: CalendarDays },
-          ] as const
-        ).map(({ id, label, icon: Icon }) => {
-          const active = activeTab === id
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              aria-current={active ? 'page' : undefined}
-              className={`ui-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold sm:flex-none sm:text-sm ${
-                active
-                  ? 'bg-pitch-900 text-white shadow-xs'
-                  : 'bg-transparent text-ink-muted hover:bg-surface hover:text-ink'
-              }`}
-            >
-              <Icon className={`h-4 w-4 ${active ? 'text-gold-500' : 'text-ink-soft'}`} />
-              <span>{label}</span>
-            </button>
-          )
-        })}
+      {/* Sub-navigation Rail (zero wrapping on 360px+) */}
+      <nav aria-label="Seções do painel administrativo">
+        <FilterChipRail<AdminTab>
+          options={adminTabOptions}
+          value={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Seções do painel administrativo"
+          tone="pitch"
+          bleedMobile={true}
+        />
       </nav>
 
       {/* Tab 1: Visão Geral & Grupos */}
       {activeTab === 'overview' && (
         <div className="space-y-5">
           {/* Firebase / Firestore Connection Card */}
-          <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <section className="overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div className="flex items-start gap-3">
+              <div className="flex min-w-0 items-start gap-3">
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
                     isFirestoreActive
@@ -294,13 +303,13 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                   )}
                 </div>
 
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base font-bold text-ink">
-                      Armazenamento e conexão Firebase / Firestore
+                      Armazenamento e conexão Firestore
                     </h2>
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      className={`inline-flex max-w-full items-center truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         isFirestoreActive
                           ? 'bg-pitch-100 text-pitch-800'
                           : 'bg-gold-100 text-gold-800'
@@ -313,58 +322,57 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                   </div>
 
                   {isFirestoreActive ? (
-                    <p className="mt-1 text-xs text-ink-muted">
-                      Projeto Firestore ativo:{' '}
-                      <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
+                    <p className="mt-1 break-words text-xs text-ink-muted">
+                      Projeto ativo:{' '}
+                      <code className="break-all rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
                         {connection.projectId}
                       </code>{' '}
-                      • Última sincronização: {formatSyncTimestamp(connection.lastSyncAt)}.
+                      • Última sincronização:{' '}
+                      <span className="tabular-nums">
+                        {formatSyncTimestamp(connection.lastSyncAt)}
+                      </span>
+                      .
                     </p>
                   ) : (
-                    <div className="mt-1.5 space-y-1.5 text-xs text-ink-muted">
+                    <div className="mt-1.5 space-y-2 text-xs text-ink-muted">
                       <p>
-                        Os dados estão sendo salvos no navegador ({' '}
+                        Os dados estão sendo salvos localmente no navegador (
                         <code className="rounded bg-surface px-1 py-0.5 font-mono text-[11px] text-ink">
                           localStorage
-                        </code>{' '}
+                        </code>
                         ) com a base oficial do Boletim 16.
                       </p>
-                      <p>
-                        Para gravar em nuvem no Firebase Firestore, configure no arquivo{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                          .env
-                        </code>{' '}
-                        as variáveis:{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                          VITE_FIREBASE_API_KEY
-                        </code>
-                        ,{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                          VITE_FIREBASE_AUTH_DOMAIN
-                        </code>
-                        ,{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                          VITE_FIREBASE_PROJECT_ID
-                        </code>
-                        ,{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                          VITE_FIREBASE_STORAGE_BUCKET
-                        </code>
-                        ,{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                          VITE_FIREBASE_MESSAGING_SENDER_ID
-                        </code>{' '}
-                        e{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                          VITE_FIREBASE_APP_ID
-                        </code>
-                        .
-                      </p>
+                      <div className="space-y-1.5">
+                        <p>
+                          Para gravar na nuvem via Firebase Firestore, configure no{' '}
+                          <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
+                            .env
+                          </code>
+                          :
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {[
+                            'VITE_FIREBASE_API_KEY',
+                            'VITE_FIREBASE_AUTH_DOMAIN',
+                            'VITE_FIREBASE_PROJECT_ID',
+                            'VITE_FIREBASE_STORAGE_BUCKET',
+                            'VITE_FIREBASE_MESSAGING_SENDER_ID',
+                            'VITE_FIREBASE_APP_ID',
+                          ].map((envKey) => (
+                            <code
+                              key={envKey}
+                              className="break-all rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink"
+                            >
+                              {envKey}
+                            </code>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   )}
 
                   {connection.lastError && (
-                    <p className="mt-2 rounded-lg border border-red-card/30 bg-red-100 px-3 py-2 text-xs font-medium text-red-800">
+                    <p className="mt-2 break-words rounded-lg border border-red-card/30 bg-red-100 px-3 py-2 text-xs font-medium text-red-800">
                       Último aviso de sincronização: {connection.lastError}
                     </p>
                   )}
@@ -372,42 +380,42 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
               </div>
 
               {/* Action buttons */}
-              <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
                 <button
                   type="button"
                   onClick={handleSyncFirestore}
                   disabled={isSyncing}
-                  className="ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-pitch-900 px-4 text-xs font-bold text-white hover:bg-pitch-800 disabled:opacity-60"
+                  className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-pitch-900 px-4 text-xs font-bold text-white hover:bg-pitch-800 disabled:opacity-60 sm:w-auto cursor-pointer"
                 >
-                  <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                  {isSyncing ? 'Sincronizando...' : 'Sincronizar com Firestore'}
+                  <RefreshCw className={`h-4 w-4 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar com Firestore'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-surface px-4 text-xs font-bold text-ink hover:border-pitch-700 hover:text-pitch-800"
+                  className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-xs font-bold text-ink hover:border-pitch-700 hover:text-pitch-800 sm:w-auto cursor-pointer"
                 >
-                  <Download className="h-4 w-4" />
-                  Exportar JSON
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span>Exportar JSON</span>
                 </button>
 
                 {confirmReset ? (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex w-full items-center gap-2 sm:w-auto">
                     <button
                       type="button"
                       onClick={() => {
                         resetDemoData()
                         setConfirmReset(false)
                       }}
-                      className="ui-press min-h-[44px] rounded-xl bg-red-card px-3.5 text-xs font-bold text-white hover:bg-red-800"
+                      className="ui-press min-h-[44px] flex-1 rounded-xl bg-red-card px-3.5 text-xs font-bold text-white hover:bg-red-800 sm:flex-none cursor-pointer"
                     >
                       Confirmar restauração
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmReset(false)}
-                      className="ui-press min-h-[44px] rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                      className="ui-press min-h-[44px] rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -416,10 +424,10 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                   <button
                     type="button"
                     onClick={() => setConfirmReset(true)}
-                    className="ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-surface px-4 text-xs font-bold text-ink-muted hover:border-red-card/40 hover:bg-red-100 hover:text-red-800"
+                    className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-xs font-bold text-ink-muted hover:border-red-card/40 hover:bg-red-100 hover:text-red-800 sm:w-auto cursor-pointer"
                   >
-                    <RotateCcw className="h-4 w-4" />
-                    Restaurar carga oficial do Boletim 16
+                    <RotateCcw className="h-4 w-4 shrink-0" />
+                    <span>Restaurar Boletim 16</span>
                   </button>
                 )}
               </div>
@@ -427,22 +435,22 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
           </section>
 
           {/* Grupos e Classificação */}
-          <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <section className="overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5">
             <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-bold text-ink">Grupos e Classificação</h2>
                 <p className="text-xs text-ink-muted">
-                  Ajuste quantas equipes avançam em cada grupo, adicione novas equipes ou crie novos
-                  grupos livremente.
+                  Ajuste quantas equipes avançam em cada grupo, adicione equipes ou crie novos
+                  grupos.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setBuilderOpen(true)}
-                className="ui-press inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-pitch-700 bg-pitch-50 px-4 text-xs font-bold text-pitch-800 hover:bg-pitch-100"
+                className="ui-press inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-pitch-700 bg-pitch-50 px-4 text-xs font-bold text-pitch-800 hover:bg-pitch-100 sm:w-auto cursor-pointer"
               >
-                <Trophy className="h-4 w-4" />
-                + Novo campeonato
+                <Trophy className="h-4 w-4 shrink-0" />
+                <span>Novo campeonato</span>
               </button>
             </div>
 
@@ -459,24 +467,24 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                 return (
                   <div
                     key={group.id}
-                    className="flex flex-col justify-between rounded-xl border border-border bg-surface/60 p-4"
+                    className="flex min-w-0 flex-col justify-between rounded-xl border border-border bg-surface/60 p-3.5 sm:p-4"
                   >
-                    <div>
+                    <div className="min-w-0">
                       {/* Group title & rename */}
                       <div className="flex items-center justify-between gap-2">
                         {isRenaming ? (
-                          <div className="flex flex-1 items-center gap-2">
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5">
                             <input
                               type="text"
                               value={renameDraft}
                               onChange={(e) => setRenameDraft(e.target.value)}
                               aria-label="Novo nome do grupo"
-                              className="h-11 flex-1 rounded-lg border border-border bg-card px-3 text-sm font-bold text-ink focus:border-pitch-700 focus:outline-none"
+                              className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-sm font-bold text-ink focus:border-pitch-700 focus:outline-none"
                             />
                             <button
                               type="button"
                               onClick={() => handleSaveRenameGroup(group.id)}
-                              className="ui-press flex h-11 w-11 items-center justify-center rounded-lg bg-pitch-900 text-white hover:bg-pitch-800"
+                              className="ui-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-pitch-900 text-white hover:bg-pitch-800 cursor-pointer"
                               aria-label="Salvar nome do grupo"
                             >
                               <Check className="h-4 w-4" />
@@ -484,7 +492,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                             <button
                               type="button"
                               onClick={() => setRenamingGroupId(null)}
-                              className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-ink-muted hover:bg-subtle"
+                              className="ui-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-ink-muted hover:bg-subtle cursor-pointer"
                               aria-label="Cancelar"
                             >
                               <X className="h-4 w-4" />
@@ -492,8 +500,10 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                           </div>
                         ) : (
                           <>
-                            <div>
-                              <h3 className="text-base font-bold text-ink">{group.name}</h3>
+                            <div className="min-w-0">
+                              <h3 className="truncate text-base font-bold text-ink">
+                                {group.name}
+                              </h3>
                               <p className="text-xs text-ink-muted tabular-nums">
                                 {teamsCount} equipe{teamsCount !== 1 ? 's' : ''} no grupo
                               </p>
@@ -504,7 +514,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                                 setRenamingGroupId(group.id)
                                 setRenameDraft(group.name)
                               }}
-                              className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-ink-muted hover:border-pitch-700 hover:text-pitch-800"
+                              className="ui-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-ink-muted hover:border-pitch-700 hover:text-pitch-800 cursor-pointer"
                               aria-label={`Renomear ${group.name}`}
                               title="Renomear grupo"
                             >
@@ -531,7 +541,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                                 )
                               }
                               disabled={group.qualifiersCount <= 1}
-                              className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-pitch-700 disabled:opacity-40"
+                              className="ui-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
                               aria-label="Diminuir classificados"
                             >
                               <Minus className="h-4 w-4" />
@@ -561,7 +571,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                                 )
                               }
                               disabled={group.qualifiersCount >= Math.max(1, teamsCount)}
-                              className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-pitch-700 disabled:opacity-40"
+                              className="ui-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
                               aria-label="Aumentar classificados"
                             >
                               <Plus className="h-4 w-4" />
@@ -596,10 +606,10 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                             {groupTeams.map((team) => (
                               <span
                                 key={team.id}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-ink"
+                                className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-ink"
                               >
                                 <TeamBadge team={team} size="xs" />
-                                <span className="max-w-[160px] truncate">{team.name}</span>
+                                <span className="truncate">{team.name}</span>
                               </span>
                             ))}
                           </div>
@@ -626,10 +636,10 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                       />
                       <button
                         type="submit"
-                        className="ui-press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-pitch-900 px-3.5 text-xs font-bold text-white hover:bg-pitch-800"
+                        className="ui-press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-pitch-900 px-3.5 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
                       >
                         <Plus className="h-4 w-4" />
-                        Equipe
+                        <span>Equipe</span>
                       </button>
                     </form>
                   </div>
@@ -677,10 +687,10 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
               <div className="flex items-end sm:col-span-3">
                 <button
                   type="submit"
-                  className="ui-press inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-pitch-900 px-4 text-xs font-bold text-white hover:bg-pitch-800"
+                  className="ui-press inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-pitch-900 px-4 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
-                  Criar grupo
+                  <span>Criar grupo</span>
                 </button>
               </div>
             </form>

@@ -5,27 +5,29 @@
   --font-score: "Barlow Condensed", "Sora", system-ui, sans-serif;
   --font-body: "Manrope", system-ui, -apple-system, sans-serif;
 
-  /* LAFPE Pitch Emerald & Stadium Slate Palette (Zero Violet) */
-  --color-pitch-950: #062c20;
-  --color-pitch-900: #093d2d;
-  --color-pitch-800: #0b4f3a;
-  --color-pitch-700: #0f684c;
-  --color-pitch-600: #15805e;
-  --color-pitch-500: #1b9b73;
-  --color-pitch-100: #e3f4ec;
-  --color-pitch-50: #f1faf5;
+  /* LAFPE Stadium Emerald & Championship Gold Palette (Zero Violet) */
+  --color-pitch-950: #042319;
+  --color-pitch-900: #083a2a;
+  --color-pitch-800: #0c543e;
+  --color-pitch-700: #116f52;
+  --color-pitch-600: #168a66;
+  --color-pitch-500: #1da57a;
+  --color-pitch-200: #bfe8d5;
+  --color-pitch-100: #e2f5ec;
+  --color-pitch-50: #f2fbf6;
 
-  --color-surface: #f5f6f3;
+  --color-surface: #f3f5f2;
   --color-card: #ffffff;
-  --color-subtle: #eceee9;
-  --color-border: #dde1da;
-  --color-ink: #111916;
-  --color-ink-muted: #52615a;
-  --color-ink-soft: #75857d;
+  --color-subtle: #eaece7;
+  --color-border: #dce1da;
+  --color-ink: #0f1815;
+  --color-ink-muted: #4f5f58;
+  --color-ink-soft: #708078;
 
-  --color-gold-500: #d99b18;
+  --color-gold-500: #e0a11b;
+  --color-gold-400: #f2ba36;
   --color-gold-100: #fef5dc;
-  --color-gold-800: #855805;
+  --color-gold-800: #7f5204;
 
   --color-amber-card: #eab308;
   --color-red-card: #dc2626;
@@ -39,11 +41,16 @@
     color: var(--color-ink);
     background-color: var(--color-surface);
     -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 }
 
@@ -56,9 +63,57 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Stadium field subtle geometric pattern (non-gradient, pure editorial texture) */
+.stadium-surface {
+  background-color: var(--color-pitch-950);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.024) 0px,
+      rgba(255, 255, 255, 0.024) 44px,
+      transparent 44px,
+      transparent 88px
+    );
+}
+
+/* Clean custom select without native double arrow on Windows/Chrome/Safari */
+select.select-clean {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+select.select-clean::-ms-expand {
+  display: none;
+}
+
+select.select-clean::picker-icon {
+  display: none;
+}
+
+/* Clean hidden scrollbars for horizontal chip rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile safe-area bottom helpers */
+.safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* dxe-ui-motion-polish: fast ease-out, compositor-only, tactile press, reduced-motion safe */
 .ui-press {
-  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease-out, border-color 140ms ease-out;
+  transition:
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out;
 }
 
 .ui-press:active {
@@ -66,19 +121,22 @@
 }
 
 .ui-card-interactive {
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms ease-out, box-shadow 180ms ease-out;
+  transition:
+    transform 170ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 170ms ease-out,
+    box-shadow 170ms ease-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ui-card-interactive:hover {
     transform: translateY(-2px);
-    border-color: #b7c4bc;
-    box-shadow: 0 8px 20px -12px rgba(6, 44, 32, 0.18);
+    border-color: #b5c5bc;
+    box-shadow: 0 10px 24px -14px rgba(4, 35, 25, 0.2);
   }
 }
 
 .ui-enter {
-  animation: uiEnter 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: uiEnter 190ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @keyframes uiEnter {
@@ -102,10 +160,10 @@
   }
 }
 
-/* Subtle horizontal scrollbars for standings tables on small phones */
+/* Subtle horizontal scrollbars for wide data tables */
 .scroll-thin::-webkit-scrollbar {
-  height: 6px;
-  width: 6px;
+  height: 5px;
+  width: 5px;
 }
 
 .scroll-thin::-webkit-scrollbar-track {
@@ -113,6 +171,6 @@
 }
 
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: #cbd2cc;
+  background: #c5cec8;
   border-radius: 9999px;
 }

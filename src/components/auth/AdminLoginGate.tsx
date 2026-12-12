@@ -221,7 +221,7 @@ export function AdminLoginGate({
   return (
     <div className={compact ? 'p-4 sm:p-6' : 'mx-auto max-w-md py-6 sm:py-10'}>
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-        <div className="bg-pitch-950 px-5 py-5 text-white sm:px-6">
+        <div className="stadium-surface px-5 py-5 text-white sm:px-6">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pitch-800 text-white ring-1 ring-white/15">
               <Lock className="h-5 w-5" />

@@ -13,6 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { FilterChipRail, type FilterChipOption } from '../../components/ui/FilterChipRail'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { Athlete, MemberRole, RegistrationSource } from '../../types/domain'
@@ -118,13 +119,15 @@ export function RosterManager() {
     return counts
   }, [athletes])
 
+  const teamScopedAthletes = useMemo(() => {
+    if (effectiveSelectedTeamId === 'all') return athletes
+    return athletes.filter((a) => a.teamId === effectiveSelectedTeamId)
+  }, [athletes, effectiveSelectedTeamId])
+
   const filteredAthletes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    return athletes
+    return teamScopedAthletes
       .filter((ath) => {
-        if (effectiveSelectedTeamId !== 'all' && ath.teamId !== effectiveSelectedTeamId) {
-          return false
-        }
         if (roleFilter === 'athlete' && ath.role !== 'athlete') return false
         if (roleFilter === 'staff' && ath.role !== 'staff') return false
         if (roleFilter === 'suspended') {
@@ -145,14 +148,41 @@ export function RosterManager() {
         if (a.role !== b.role) return a.role === 'athlete' ? -1 : 1
         return a.name.localeCompare(b.name, 'pt-BR')
       })
-  }, [athletes, effectiveSelectedTeamId, roleFilter, searchQuery, disciplineByAthlete, teamMap])
+  }, [teamScopedAthletes, roleFilter, searchQuery, disciplineByAthlete, teamMap])
 
-  const suspendedCount = useMemo(() => {
-    return athletes.filter((a) => {
-      if (effectiveSelectedTeamId !== 'all' && a.teamId !== effectiveSelectedTeamId) return false
-      return disciplineByAthlete.get(a.id)?.isSuspended ?? false
-    }).length
-  }, [athletes, effectiveSelectedTeamId, disciplineByAthlete])
+  const teamFilterOptions = useMemo<Array<FilterChipOption<string>>>(() => {
+    return [
+      {
+        value: 'all',
+        label: 'Todas as equipes',
+        count: athletes.length,
+        icon: <Users className="h-3.5 w-3.5 shrink-0" />,
+      },
+      ...teams.map((team) => ({
+        value: team.id,
+        label: team.name,
+        count: athleteCountByTeam.get(team.id) ?? 0,
+        icon: <TeamBadge team={team} size="xs" />,
+      })),
+    ]
+  }, [athletes.length, teams, athleteCountByTeam])
+
+  const roleFilterOptions = useMemo<Array<FilterChipOption<RosterFilter>>>(() => {
+    let athleteCount = 0
+    let staffCount = 0
+    let suspendedCount = 0
+    for (const a of teamScopedAthletes) {
+      if (a.role === 'staff') staffCount += 1
+      else athleteCount += 1
+      if (disciplineByAthlete.get(a.id)?.isSuspended) suspendedCount += 1
+    }
+    return [
+      { value: 'all', label: 'Todos', count: teamScopedAthletes.length },
+      { value: 'athlete', label: 'Atletas', count: athleteCount },
+      { value: 'staff', label: 'Comissão Técnica', count: staffCount },
+      { value: 'suspended', label: 'Suspensos', count: suspendedCount },
+    ]
+  }, [teamScopedAthletes, disciplineByAthlete])
 
   const handleQuickAdd = (event: FormEvent) => {
     event.preventDefault()
@@ -245,11 +275,11 @@ export function RosterManager() {
     effectiveSelectedTeamId !== 'all' ? teamMap.get(effectiveSelectedTeamId) : undefined
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Team Selector */}
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-bold text-ink">Inscrição contínua de atletas e elencos</h2>
             <p className="text-xs text-ink-muted">
               Inscreva atletas ou membros da comissão técnica a qualquer momento do campeonato.
@@ -258,42 +288,45 @@ export function RosterManager() {
           <button
             type="button"
             onClick={() => setShowGroupTools((prev) => !prev)}
-            className="ui-press inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-pitch-700 hover:text-pitch-800"
+            className="ui-press inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-pitch-700 hover:text-pitch-800 sm:w-auto cursor-pointer"
           >
-            <Settings2 className="h-4 w-4 text-pitch-700" />
-            Equipes e regras dos grupos
+            <Settings2 className="h-4 w-4 shrink-0 text-pitch-700" />
+            <span>Equipes e regras dos grupos</span>
             {showGroupTools ? (
-              <ChevronUp className="h-4 w-4" />
+              <ChevronUp className="h-4 w-4 shrink-0" />
             ) : (
-              <ChevronDown className="h-4 w-4" />
+              <ChevronDown className="h-4 w-4 shrink-0" />
             )}
           </button>
         </div>
 
         {/* Collapsible: Add team to group + edit group rules */}
         {showGroupTools && (
-          <div className="mt-4 space-y-4 rounded-xl border border-border bg-surface p-4">
+          <div className="mt-4 space-y-4 rounded-xl border border-border bg-surface p-3.5 sm:p-4">
             <form onSubmit={handleAddTeam} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div className="sm:col-span-12">
                 <h3 className="text-xs font-bold uppercase tracking-wide text-pitch-800">
                   Adicionar nova equipe a um grupo existente
                 </h3>
               </div>
-              <label className="block sm:col-span-3">
+              <label className="block min-w-0 sm:col-span-3">
                 <span className="mb-1 block text-xs font-semibold text-ink-muted">Grupo</span>
-                <select
-                  value={effectiveNewTeamGroupId}
-                  onChange={(e) => setNewTeamGroupId(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink focus:border-pitch-700 focus:outline-none"
-                >
-                  {championship.groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name} ({g.teamIds.length} equipes)
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={effectiveNewTeamGroupId}
+                    onChange={(e) => setNewTeamGroupId(e.target.value)}
+                    className="select-clean h-11 w-full min-w-0 truncate rounded-lg border border-border bg-card pl-3 pr-9 text-sm text-ink focus:border-pitch-700 focus:outline-none"
+                  >
+                    {championship.groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} ({g.teamIds.length} equipes)
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+                </div>
               </label>
-              <label className="block sm:col-span-5">
+              <label className="block min-w-0 sm:col-span-5">
                 <span className="mb-1 block text-xs font-semibold text-ink-muted">
                   Nome da equipe
                 </span>
@@ -302,10 +335,10 @@ export function RosterManager() {
                   value={newTeamName}
                   onChange={(e) => setNewTeamName(e.target.value)}
                   placeholder="Ex.: Atlântico F.C."
-                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+                  className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
                 />
               </label>
-              <label className="block sm:col-span-2">
+              <label className="block min-w-0 sm:col-span-2">
                 <span className="mb-1 block text-xs font-semibold text-ink-muted">Sigla</span>
                 <input
                   type="text"
@@ -313,16 +346,16 @@ export function RosterManager() {
                   value={newTeamShort}
                   onChange={(e) => setNewTeamShort(e.target.value)}
                   placeholder="ATL"
-                  className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm uppercase text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+                  className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm uppercase text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
                 />
               </label>
               <div className="flex items-end sm:col-span-2">
                 <button
                   type="submit"
-                  className="ui-press inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-pitch-900 px-3 text-xs font-bold text-white hover:bg-pitch-800"
+                  className="ui-press inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-pitch-900 px-3 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
                 >
-                  <Plus className="h-4 w-4" />
-                  Incluir equipe
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span>Incluir equipe</span>
                 </button>
               </div>
             </form>
@@ -346,7 +379,7 @@ export function RosterManager() {
                             type="text"
                             value={groupDraftName}
                             onChange={(e) => setGroupDraftName(e.target.value)}
-                            className="h-11 min-w-[120px] flex-1 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:outline-none"
+                            className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:outline-none"
                             aria-label="Nome do grupo"
                           />
                           <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
@@ -362,27 +395,29 @@ export function RosterManager() {
                               className="h-11 w-16 rounded-lg border border-border bg-surface px-2 text-center text-sm font-bold text-pitch-800 tabular-nums focus:border-pitch-700 focus:outline-none"
                             />
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => saveEditGroup(g.id, g.teamIds.length)}
-                            className="ui-press flex h-11 w-11 items-center justify-center rounded-lg bg-pitch-900 text-white hover:bg-pitch-800"
-                            aria-label="Salvar regra do grupo"
-                          >
-                            <Check className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingGroupId(null)}
-                            className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:bg-subtle"
-                            aria-label="Cancelar edição do grupo"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => saveEditGroup(g.id, g.teamIds.length)}
+                              className="ui-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-pitch-900 text-white hover:bg-pitch-800 cursor-pointer"
+                              aria-label="Salvar regra do grupo"
+                            >
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingGroupId(null)}
+                              className="ui-press flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:bg-subtle cursor-pointer"
+                              aria-label="Cancelar edição do grupo"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
                       ) : (
                         <>
-                          <div>
-                            <p className="text-sm font-bold text-ink">{g.name}</p>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-ink">{g.name}</p>
                             <p className="text-xs text-ink-muted tabular-nums">
                               {g.teamIds.length} equipes •{' '}
                               <span className="font-semibold text-pitch-800">
@@ -394,10 +429,10 @@ export function RosterManager() {
                           <button
                             type="button"
                             onClick={() => startEditGroup(g.id, g.name, g.qualifiersCount)}
-                            className="ui-press inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:border-pitch-700 hover:text-pitch-800"
+                            className="ui-press inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:border-pitch-700 hover:text-pitch-800 cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                            Editar
+                            <span>Editar</span>
                           </button>
                         </>
                       )}
@@ -409,125 +444,67 @@ export function RosterManager() {
           </div>
         )}
 
-        {/* Mobile team dropdown */}
-        <div className="mt-4 sm:hidden">
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-muted">
-              Filtrar por equipe
-            </span>
-            <select
-              value={effectiveSelectedTeamId}
-              onChange={(e) => {
-                setSelectedTeamId(e.target.value)
-                if (e.target.value !== 'all') setAddTargetTeamId(e.target.value)
-              }}
-              className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:outline-none"
-            >
-              <option value="all">Todas as equipes ({athletes.length})</option>
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name} ({athleteCountByTeam.get(team.id) ?? 0})
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {/* Desktop team pills */}
-        <div className="scroll-thin mt-4 hidden gap-2 overflow-x-auto pb-1 sm:flex sm:flex-wrap">
-          <button
-            type="button"
-            onClick={() => setSelectedTeamId('all')}
-            className={`ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-bold ${
-              effectiveSelectedTeamId === 'all'
-                ? 'border-pitch-900 bg-pitch-900 text-white'
-                : 'border-border bg-surface text-ink hover:border-pitch-700'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            Todas as equipes
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                effectiveSelectedTeamId === 'all'
-                  ? 'bg-white/15 text-white'
-                  : 'bg-subtle text-ink-muted'
-              }`}
-            >
-              {athletes.length}
-            </span>
-          </button>
-
-          {teams.map((team) => {
-            const active = effectiveSelectedTeamId === team.id
-            const count = athleteCountByTeam.get(team.id) ?? 0
-            return (
-              <button
-                key={team.id}
-                type="button"
-                onClick={() => {
-                  setSelectedTeamId(team.id)
-                  setAddTargetTeamId(team.id)
-                }}
-                className={`ui-press inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-xs font-bold ${
-                  active
-                    ? 'border-pitch-900 bg-pitch-900 text-white'
-                    : 'border-border bg-surface text-ink hover:border-pitch-700'
-                }`}
-              >
-                <TeamBadge team={team} size="xs" />
-                <span className="max-w-[160px] truncate">{team.name}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                    active ? 'bg-white/15 text-white' : 'bg-subtle text-ink-muted'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            )
-          })}
+        {/* Single-row scrollable Team Filter Rail (360px+ & desktop) */}
+        <div className="mt-4 border-t border-border pt-3.5">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-ink-muted">
+            Filtrar elenco por equipe
+          </p>
+          <FilterChipRail<string>
+            options={teamFilterOptions}
+            value={effectiveSelectedTeamId}
+            onChange={(val) => {
+              setSelectedTeamId(val)
+              if (val !== 'all') setAddTargetTeamId(val)
+            }}
+            ariaLabel="Filtrar elenco por equipe"
+            tone="pitch"
+            bleedMobile={true}
+          />
         </div>
       </section>
 
       {/* Inline Quick-Add Form */}
-      <section className="rounded-2xl border border-pitch-700/25 bg-pitch-50/70 p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-pitch-900 text-white">
-              <UserPlus className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-ink">
-                Inscrição rápida{selectedTeamObj ? ` — ${selectedTeamObj.name}` : ''}
-              </h3>
-              <p className="text-[11px] text-ink-muted">
-                O inscrito fica imediatamente disponível para a súmula digital e artilharia.
-              </p>
-            </div>
+      <section className="overflow-hidden rounded-2xl border border-pitch-700/25 bg-pitch-50/70 p-4 sm:p-5">
+        <div className="mb-3 flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pitch-900 text-white">
+            <UserPlus className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-bold text-ink">
+              Inscrição rápida{selectedTeamObj ? ` — ${selectedTeamObj.name}` : ''}
+            </h3>
+            <p className="text-[11px] text-ink-muted">
+              O inscrito fica disponível na hora para a súmula digital e artilharia.
+            </p>
           </div>
         </div>
 
         <form onSubmit={handleQuickAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
           {effectiveSelectedTeamId === 'all' && (
-            <label className="block sm:col-span-4 lg:col-span-3">
+            <label className="block min-w-0 sm:col-span-4 lg:col-span-3">
               <span className="mb-1 block text-xs font-semibold text-ink-muted">Equipe *</span>
-              <select
-                value={effectiveAddTeamId}
-                onChange={(e) => setAddTargetTeamId(e.target.value)}
-                className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink focus:border-pitch-700 focus:outline-none"
-              >
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={effectiveAddTeamId}
+                  onChange={(e) => setAddTargetTeamId(e.target.value)}
+                  className="select-clean h-11 w-full min-w-0 truncate rounded-lg border border-border bg-card pl-3 pr-9 text-sm text-ink focus:border-pitch-700 focus:outline-none"
+                >
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+              </div>
             </label>
           )}
 
           <label
-            className={`block ${
-              effectiveSelectedTeamId === 'all' ? 'sm:col-span-8 lg:col-span-3' : 'sm:col-span-6 lg:col-span-4'
+            className={`block min-w-0 ${
+              effectiveSelectedTeamId === 'all'
+                ? 'sm:col-span-8 lg:col-span-3'
+                : 'sm:col-span-6 lg:col-span-4'
             }`}
           >
             <span className="mb-1 block text-xs font-semibold text-ink-muted">Nome completo *</span>
@@ -536,57 +513,64 @@ export function RosterManager() {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Ex.: Lucas Henrique Silva"
-              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+              className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
             />
           </label>
 
-          <label className="block sm:col-span-3 lg:col-span-1">
-            <span className="mb-1 block text-xs font-semibold text-ink-muted">Camisa</span>
-            <input
-              type="number"
-              min={1}
-              max={99}
-              value={newShirt}
-              onChange={(e) => setNewShirt(e.target.value)}
-              placeholder="Nº"
-              className="h-11 w-full rounded-lg border border-border bg-card px-2.5 text-sm tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
-            />
-          </label>
+          <div className="grid grid-cols-2 gap-3 sm:contents">
+            <label className="block min-w-0 sm:col-span-3 lg:col-span-1">
+              <span className="mb-1 block text-xs font-semibold text-ink-muted">Camisa</span>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                value={newShirt}
+                onChange={(e) => setNewShirt(e.target.value)}
+                placeholder="Nº"
+                className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2.5 text-sm tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+              />
+            </label>
 
-          <label className="block sm:col-span-4 lg:col-span-2">
+            <label className="block min-w-0 sm:col-span-5 lg:col-span-2">
+              <span className="mb-1 block text-xs font-semibold text-ink-muted">Função</span>
+              <div className="relative">
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as MemberRole)}
+                  className="select-clean h-11 w-full min-w-0 truncate rounded-lg border border-border bg-card pl-3 pr-9 text-sm text-ink focus:border-pitch-700 focus:outline-none"
+                >
+                  <option value="athlete">Atleta</option>
+                  <option value="staff">Comissão Técnica</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+              </div>
+            </label>
+          </div>
+
+          <label className="block min-w-0 sm:col-span-4 lg:col-span-2">
             <span className="mb-1 block text-xs font-semibold text-ink-muted">Posição</span>
             <input
               type="text"
               value={newPosition}
               onChange={(e) => setNewPosition(e.target.value)}
               placeholder="Atacante, Goleiro..."
-              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+              className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
             />
-          </label>
-
-          <label className="block sm:col-span-5 lg:col-span-2">
-            <span className="mb-1 block text-xs font-semibold text-ink-muted">Função</span>
-            <select
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value as MemberRole)}
-              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-ink focus:border-pitch-700 focus:outline-none"
-            >
-              <option value="athlete">Atleta</option>
-              <option value="staff">Comissão Técnica</option>
-            </select>
           </label>
 
           <div
             className={`flex items-end ${
-              effectiveSelectedTeamId === 'all' ? 'sm:col-span-12 lg:col-span-1' : 'sm:col-span-12 lg:col-span-3'
+              effectiveSelectedTeamId === 'all'
+                ? 'sm:col-span-12 lg:col-span-1'
+                : 'sm:col-span-12 lg:col-span-3'
             }`}
           >
             <button
               type="submit"
               disabled={teams.length === 0}
-              className="ui-press inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-pitch-900 px-4 text-sm font-bold text-white hover:bg-pitch-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-pitch-900 px-4 text-sm font-bold text-white hover:bg-pitch-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               <span>{effectiveSelectedTeamId === 'all' ? 'Salvar' : 'Inscrever'}</span>
             </button>
           </div>
@@ -595,8 +579,8 @@ export function RosterManager() {
 
       {/* Search & Filter Bar */}
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="relative flex-1">
+        <div className="space-y-3">
+          <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
             <input
               type="search"
@@ -607,29 +591,14 @@ export function RosterManager() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                ['all', 'Todos'],
-                ['athlete', 'Atletas'],
-                ['staff', 'Comissão Técnica'],
-                ['suspended', `Suspensos (${suspendedCount})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setRoleFilter(key)}
-                className={`ui-press min-h-[44px] rounded-xl border px-3.5 text-xs font-bold ${
-                  roleFilter === key
-                    ? 'border-pitch-900 bg-pitch-900 text-white'
-                    : 'border-border bg-surface text-ink-muted hover:border-pitch-700 hover:text-ink'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <FilterChipRail<RosterFilter>
+            options={roleFilterOptions}
+            value={roleFilter}
+            onChange={setRoleFilter}
+            ariaLabel="Filtrar inscritos por função ou suspensão"
+            tone="dark"
+            bleedMobile={true}
+          />
         </div>
 
         {/* Roster List */}
@@ -651,7 +620,7 @@ export function RosterManager() {
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-border rounded-xl border border-border">
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {filteredAthletes.map((ath) => {
                 const team = teamMap.get(ath.teamId)
                 const goals = goalsByAthlete.get(ath.id) ?? 0
@@ -666,7 +635,7 @@ export function RosterManager() {
                 return (
                   <div
                     key={ath.id}
-                    className="flex flex-col gap-3 bg-card p-3.5 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-surface/40 sm:p-4"
+                    className="flex flex-col gap-3 bg-card p-3.5 transition-colors hover:bg-surface/40 sm:p-4"
                   >
                     {isEditing ? (
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
@@ -675,64 +644,71 @@ export function RosterManager() {
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                           aria-label="Nome completo"
-                          className="h-11 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-4"
+                          className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-4"
                         />
-                        <input
-                          type="number"
-                          min={1}
-                          max={99}
-                          value={editShirt}
-                          onChange={(e) => setEditShirt(e.target.value)}
-                          placeholder="Camisa"
-                          aria-label="Número da camisa"
-                          className="h-11 rounded-lg border border-border bg-surface px-2.5 text-sm tabular-nums text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
-                        />
+                        <div className="grid grid-cols-2 gap-2.5 sm:contents">
+                          <input
+                            type="number"
+                            min={1}
+                            max={99}
+                            value={editShirt}
+                            onChange={(e) => setEditShirt(e.target.value)}
+                            placeholder="Camisa"
+                            aria-label="Número da camisa"
+                            className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-2.5 text-sm tabular-nums text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
+                          />
+                          <div className="relative min-w-0 sm:col-span-2">
+                            <select
+                              value={editRole}
+                              onChange={(e) => setEditRole(e.target.value as MemberRole)}
+                              aria-label="Função"
+                              className="select-clean h-11 w-full min-w-0 truncate rounded-lg border border-border bg-surface pl-2.5 pr-8 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none"
+                            >
+                              <option value="athlete">Atleta</option>
+                              <option value="staff">Comissão Técnica</option>
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+                          </div>
+                        </div>
                         <input
                           type="text"
                           value={editPosition}
                           onChange={(e) => setEditPosition(e.target.value)}
                           placeholder="Posição"
                           aria-label="Posição"
-                          className="h-11 rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
+                          className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
                         />
-                        <select
-                          value={editRole}
-                          onChange={(e) => setEditRole(e.target.value as MemberRole)}
-                          aria-label="Função"
-                          className="h-11 rounded-lg border border-border bg-surface px-2.5 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
-                        >
-                          <option value="athlete">Atleta</option>
-                          <option value="staff">Comissão Técnica</option>
-                        </select>
-                        <div className="flex items-center justify-end gap-1.5 sm:col-span-2">
+                        <div className="flex items-center justify-end gap-2 sm:col-span-2">
                           <button
                             type="button"
                             onClick={() => saveEdit(ath.id)}
-                            className="ui-press flex h-11 flex-1 items-center justify-center rounded-lg bg-pitch-900 px-3 text-xs font-bold text-white hover:bg-pitch-800"
+                            className="ui-press flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-pitch-900 px-3 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
                             aria-label="Salvar alterações"
                           >
                             <Check className="h-4 w-4" />
+                            <span className="sm:hidden">Salvar</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingId(null)}
-                            className="ui-press flex h-11 flex-1 items-center justify-center rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink-muted hover:bg-subtle"
+                            className="ui-press flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink-muted hover:bg-subtle cursor-pointer"
                             aria-label="Cancelar edição"
                           >
                             <X className="h-4 w-4" />
+                            <span className="sm:hidden">Cancelar</span>
                           </button>
                         </div>
                       </div>
                     ) : (
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                         {/* Left: Identity */}
-                        <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface font-score text-base font-bold text-pitch-900 tabular-nums">
                             {ath.shirtNumber !== undefined ? ath.shirtNumber : '—'}
                           </div>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate text-sm font-bold text-ink">
+                              <span className="max-w-full truncate text-sm font-bold text-ink">
                                 {ath.name}
                               </span>
                               <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
@@ -743,11 +719,11 @@ export function RosterManager() {
                               )}
                             </div>
 
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {effectiveSelectedTeamId === 'all' && team && (
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                                <span className="inline-flex max-w-full items-center gap-1.5 text-xs font-semibold text-ink-muted">
                                   <TeamBadge team={team} size="xs" />
-                                  {team.name}
+                                  <span className="truncate">{team.name}</span>
                                 </span>
                               )}
                               <span
@@ -771,8 +747,8 @@ export function RosterManager() {
                         </div>
 
                         {/* Right: Stats + Actions */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
-                          <div className="flex items-center gap-2 text-xs tabular-nums">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-2.5 lg:shrink-0 lg:justify-end lg:border-t-0 lg:pt-0">
+                          <div className="flex items-center gap-1.5 text-xs tabular-nums">
                             <span
                               className="inline-flex items-center gap-1 rounded-lg bg-pitch-50 px-2.5 py-1 font-bold text-pitch-800"
                               title="Gols no campeonato"
@@ -795,7 +771,7 @@ export function RosterManager() {
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {isConfirmingDelete ? (
                               <>
                                 <button
@@ -804,14 +780,14 @@ export function RosterManager() {
                                     removeAthlete(championship.id, ath.id)
                                     setConfirmDeleteId(null)
                                   }}
-                                  className="ui-press min-h-[44px] rounded-lg bg-red-card px-3 text-xs font-bold text-white hover:bg-red-800"
+                                  className="ui-press min-h-[42px] rounded-lg bg-red-card px-3 text-xs font-bold text-white hover:bg-red-800 cursor-pointer"
                                 >
                                   Confirmar remoção
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="ui-press min-h-[44px] rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                                  className="ui-press min-h-[42px] rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
                                 >
                                   Cancelar
                                 </button>
@@ -821,7 +797,7 @@ export function RosterManager() {
                                 <button
                                   type="button"
                                   onClick={() => startEdit(ath)}
-                                  className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:border-pitch-700 hover:text-pitch-800"
+                                  className="ui-press flex h-[42px] w-[42px] items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:border-pitch-700 hover:text-pitch-800 cursor-pointer"
                                   aria-label={`Editar ${ath.name}`}
                                   title="Editar cadastro"
                                 >
@@ -830,7 +806,7 @@ export function RosterManager() {
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(ath.id)}
-                                  className="ui-press flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:border-red-card/40 hover:bg-red-100 hover:text-red-800"
+                                  className="ui-press flex h-[42px] w-[42px] items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:border-red-card/40 hover:bg-red-100 hover:text-red-800 cursor-pointer"
                                   aria-label={`Remover ${ath.name}`}
                                   title="Remover da lista"
                                 >

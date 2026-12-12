@@ -3,9 +3,11 @@ import {
   AlertTriangle,
   Award,
   CheckCircle2,
+  ChevronDown,
   Search,
   ShieldAlert,
 } from 'lucide-react'
+import { FilterChipRail } from '../../components/ui/FilterChipRail'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { BaselineCardEntry, Team } from '../../types/domain'
@@ -290,16 +292,16 @@ export function ScorersAndDisciplineView({
       <div
         role="tablist"
         aria-label="Seções de artilharia e disciplina"
-        className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-subtle/70 p-1"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-subtle/70 p-1.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={subTab === 'scorers'}
           onClick={() => setSubTab('scorers')}
-          className={`ui-press flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold ${
+          className={`ui-press flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm cursor-pointer ${
             subTab === 'scorers'
-              ? 'bg-card text-pitch-900 shadow-xs ring-1 ring-border'
+              ? 'bg-card text-pitch-950 shadow-xs ring-1 ring-border'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
@@ -312,9 +314,9 @@ export function ScorersAndDisciplineView({
           role="tab"
           aria-selected={subTab === 'discipline'}
           onClick={() => setSubTab('discipline')}
-          className={`ui-press flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold ${
+          className={`ui-press flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm cursor-pointer ${
             subTab === 'discipline'
-              ? 'bg-card text-pitch-900 shadow-xs ring-1 ring-border'
+              ? 'bg-card text-pitch-950 shadow-xs ring-1 ring-border'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
@@ -332,46 +334,52 @@ export function ScorersAndDisciplineView({
                 Ranking de Artilharia
               </h3>
               <p className="text-xs text-ink-muted">
-                Soma oficial do boletim e gols registrados nas súmulas digitais.
+                Soma oficial do boletim com os gols lançados nas súmulas.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 sm:w-52 sm:flex-initial">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft" />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-52">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft" />
                 <input
                   type="search"
                   value={scorerSearch}
                   onChange={(e) => setScorerSearch(e.target.value)}
                   placeholder="Buscar atleta..."
-                  className="h-9 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-xs text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-border bg-card pr-3 pl-8.5 text-xs font-medium text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
                 />
               </div>
 
-              <select
-                aria-label="Filtrar artilheiros por equipe"
-                value={scorerTeamId}
-                onChange={(e) => setScorerTeamId(e.target.value)}
-                className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-ink focus:border-pitch-600 focus:outline-none"
-              >
-                <option value="all">Todas as equipes</option>
-                {sortedTeams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+              <div className="relative w-full sm:w-56">
+                <select
+                  aria-label="Filtrar artilheiros por equipe"
+                  value={scorerTeamId}
+                  onChange={(e) => setScorerTeamId(e.target.value)}
+                  className="select-clean h-10 w-full truncate rounded-xl border border-border bg-card pr-9 pl-3 text-xs font-bold text-ink transition-colors hover:border-pitch-600/40 focus:border-pitch-700 focus:outline-none cursor-pointer"
+                >
+                  <option value="all">Todas as equipes</option>
+                  {sortedTeams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto scroll-thin">
-            <table className="w-full border-collapse text-left text-sm tabular-nums">
+          <div className="overflow-x-hidden">
+            <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums sm:table-auto">
               <thead>
                 <tr className="border-b border-border bg-surface/40 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                  <th className="w-12 py-2.5 pl-4 pr-2 text-center">#</th>
+                  <th className="w-11 py-2.5 pl-3 pr-1.5 text-center sm:w-12 sm:pl-4 sm:pr-2">#</th>
                   <th className="py-2.5 px-2">Atleta</th>
-                  <th className="py-2.5 px-2">Equipe</th>
-                  <th className="w-20 py-2.5 pl-2 pr-4 text-right">Gols</th>
+                  <th className="hidden py-2.5 px-2 sm:table-cell">Equipe</th>
+                  <th className="w-16 py-2.5 pl-1.5 pr-3.5 text-right sm:w-20 sm:pl-2 sm:pr-5">Gols</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70">
@@ -392,25 +400,37 @@ export function ScorersAndDisciplineView({
                         row.rank === 1 ? 'bg-gold-100/35' : ''
                       }`}
                     >
-                      <td className="py-3 pl-4 pr-2 text-center font-score text-base font-bold text-ink-muted">
+                      <td className="py-3 pl-3 pr-1.5 text-center align-middle font-score text-base font-bold text-ink-muted sm:pl-4 sm:pr-2">
                         {row.rank}º
                       </td>
-                      <td className="py-3 px-2 font-semibold text-ink">
-                        {formatPersonName(row.athlete.name)}
+                      <td className="min-w-0 py-2.5 px-2 align-middle">
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-ink">
+                            {formatPersonName(row.athlete.name)}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => onSelectTeam(row.team)}
+                            className="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-left text-xs font-semibold text-ink-muted hover:text-pitch-700 hover:underline sm:hidden cursor-pointer"
+                          >
+                            <TeamBadge team={row.team} size="xs" />
+                            <span className="truncate">{row.team.name}</span>
+                          </button>
+                        </div>
                       </td>
-                      <td className="py-2.5 px-2">
+                      <td className="hidden py-2.5 px-2 align-middle sm:table-cell">
                         <button
                           type="button"
                           onClick={() => onSelectTeam(row.team)}
-                          className="group inline-flex items-center gap-2 text-left"
+                          className="group inline-flex max-w-full items-center gap-2 text-left cursor-pointer"
                         >
                           <TeamBadge team={row.team} size="xs" />
-                          <span className="text-xs font-semibold text-ink-muted group-hover:text-pitch-700 group-hover:underline sm:text-sm">
+                          <span className="truncate text-xs font-semibold text-ink-muted group-hover:text-pitch-700 group-hover:underline sm:text-sm">
                             {row.team.name}
                           </span>
                         </button>
                       </td>
-                      <td className="py-3 pl-2 pr-4 text-right font-score text-xl font-bold text-pitch-800">
+                      <td className="py-3 pl-1.5 pr-3.5 text-right align-middle font-score text-xl font-extrabold text-pitch-800 sm:pl-2 sm:pr-5">
                         {row.goals}
                       </td>
                     </tr>
@@ -446,70 +466,48 @@ export function ScorersAndDisciplineView({
                 </p>
               </div>
 
-              <div className="relative sm:w-56">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft" />
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft" />
                 <input
                   type="search"
                   value={disciplineSearch}
                   onChange={(e) => setDisciplineSearch(e.target.value)}
                   placeholder="Buscar atleta ou equipe..."
-                  className="h-9 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-xs text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-border bg-card pr-3 pl-8.5 text-xs font-medium text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* Filter toggles */}
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  {
-                    id: 'suspended',
-                    label: 'Suspensos',
-                    count: activeSuspendedRows.length,
-                  },
-                  {
-                    id: 'pending',
-                    label: 'Pendurados (2 CA)',
-                    count: pendingRows.length,
-                  },
-                  {
-                    id: 'yellows',
-                    label: 'Todos os Amarelos',
-                    count: allYellowRows.length,
-                  },
-                  {
-                    id: 'reds',
-                    label: 'Cartões Vermelhos',
-                    count: allRedRows.length,
-                  },
-                ] as const
-              ).map((item) => {
-                const active = disciplineFilter === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setDisciplineFilter(item.id)}
-                    className={`ui-press inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums ${
-                      active
-                        ? 'border-pitch-800 bg-pitch-900 text-white'
-                        : 'border-border bg-card text-ink-muted hover:border-pitch-600/40 hover:text-ink'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                        active
-                          ? 'bg-white/15 text-white'
-                          : 'bg-subtle text-ink-muted'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+            {/* Single-row horizontal FilterChipRail — zero orphan wraps on 360px */}
+            <FilterChipRail<DisciplineFilter>
+              options={[
+                {
+                  value: 'suspended',
+                  label: 'Suspensos',
+                  count: activeSuspendedRows.length,
+                },
+                {
+                  value: 'pending',
+                  label: 'Pendurados (2 CA)',
+                  count: pendingRows.length,
+                },
+                {
+                  value: 'yellows',
+                  label: 'Todos os Amarelos',
+                  count: allYellowRows.length,
+                },
+                {
+                  value: 'reds',
+                  label: 'Cartões Vermelhos',
+                  count: allRedRows.length,
+                },
+              ]}
+              value={disciplineFilter}
+              onChange={setDisciplineFilter}
+              ariaLabel="Filtrar registros disciplinares"
+              tone="pitch"
+              bleedMobile
+            />
           </div>
 
           {visibleDisciplineRows.length === 0 ? (
@@ -520,27 +518,27 @@ export function ScorersAndDisciplineView({
             <ul className="divide-y divide-border/70">
               {visibleDisciplineRows.map((row) => (
                 <li key={row.athlete.id} className="px-4 py-3.5 sm:px-5">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-sm text-ink">
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span className="max-w-full truncate text-sm font-bold text-ink">
                           {formatPersonName(row.athlete.name)}
                         </span>
                         <button
                           type="button"
                           onClick={() => onSelectTeam(row.team)}
-                          className="inline-flex items-center gap-1.5 rounded-md bg-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted hover:bg-pitch-50 hover:text-pitch-800"
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted hover:bg-pitch-50 hover:text-pitch-800 cursor-pointer"
                         >
                           <TeamBadge team={row.team} size="xs" />
-                          <span>{row.team.name}</span>
+                          <span className="truncate">{row.team.name}</span>
                         </button>
                         {row.isSuspended && (
-                          <span className="rounded-full bg-red-card px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+                          <span className="shrink-0 rounded-full bg-red-card px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
                             SUSPENSO
                           </span>
                         )}
                         {!row.isSuspended && row.isPendingSuspension && (
-                          <span className="rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-gold-800 ring-1 ring-gold-500/30">
+                          <span className="shrink-0 rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-gold-800 ring-1 ring-gold-500/30">
                             PENDURADO 2 CA
                           </span>
                         )}
@@ -565,7 +563,7 @@ export function ScorersAndDisciplineView({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2 text-xs tabular-nums">
+                    <div className="flex flex-wrap shrink-0 items-center gap-2 text-xs tabular-nums">
                       <span className="rounded-lg bg-surface px-2.5 py-1 font-semibold text-ink-muted ring-1 ring-border">
                         CA ativos:{' '}
                         <strong className="text-ink">{row.activeYellowCount}</strong>
