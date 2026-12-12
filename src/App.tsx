@@ -3,16 +3,21 @@ import {
   ChevronDown,
   ClipboardCheck,
   Database,
+  Lock,
+  LogOut,
   Shield,
   SlidersHorizontal,
   Trophy,
 } from 'lucide-react'
+import { AdminLoginGate } from './components/auth/AdminLoginGate'
 import { ToastContainer } from './components/ui/ToastContainer'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { ChampionshipProvider, useChampionship } from './context/ChampionshipContext'
 import { AdminPanelView } from './features/admin/AdminPanelView'
 import { PublicPortalView } from './features/public/PublicPortalView'
 import { DigitalScoresheetModal } from './features/scoresheet/DigitalScoresheetModal'
 import { ScoresheetHubView } from './features/scoresheet/ScoresheetHubView'
+import { isFirebaseConfigured } from './services/firebase'
 
 type AppSection = 'public' | 'scoresheet' | 'admin'
 
@@ -24,6 +29,7 @@ function LafpeShell() {
     selectChampionship,
     connection,
   } = useChampionship()
+  const { user, isAdmin, signOut } = useAuth()
   const [section, setSection] = useState<AppSection>('public')
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null)
 
@@ -109,18 +115,44 @@ function LafpeShell() {
               onClick={() => setSection('admin')}
               className={`ui-press hidden h-10 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold lg:inline-flex ${
                 connection.configured
-                  ? 'border-pitch-200 bg-pitch-50 text-pitch-800'
+                  ? isAdmin
+                    ? 'border-pitch-200 bg-pitch-50 text-pitch-800'
+                    : 'border-gold-500/40 bg-gold-100/70 text-gold-800'
                   : 'border-border bg-surface text-ink-muted hover:text-ink'
               }`}
               title={
-                connection.configured
-                  ? `Conectado ao Firebase (${connection.projectId})`
-                  : 'Modo demonstração local — clique para ver o status do Firebase'
+                !connection.configured
+                  ? 'Modo demonstração local — clique para ver o status do Firebase'
+                  : isAdmin
+                    ? `Admin autenticado (${user?.email ?? 'local'}) • Firestore ${connection.projectId}`
+                    : `Firebase (${connection.projectId}) — faça login como admin para editar`
               }
             >
-              <Database className="h-3.5 w-3.5" />
-              <span>{connection.configured ? 'Firestore' : 'Local'}</span>
+              {connection.configured && !isAdmin ? (
+                <Lock className="h-3.5 w-3.5" />
+              ) : (
+                <Database className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {!connection.configured
+                  ? 'Local'
+                  : isAdmin
+                    ? 'Admin'
+                    : 'Entrar'}
+              </span>
             </button>
+
+            {isFirebaseConfigured && user && (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="ui-press hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:bg-subtle hover:text-ink lg:inline-flex"
+                title={`Sair de ${user.email ?? 'conta admin'}`}
+                aria-label="Sair da conta administrativa"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -133,10 +165,14 @@ function LafpeShell() {
           />
         )}
         {section === 'scoresheet' && (
-          <ScoresheetHubView onOpenScoresheet={(matchId) => setActiveMatchId(matchId)} />
+          <AdminLoginGate context="scoresheet" onBackToPublic={() => setSection('public')}>
+            <ScoresheetHubView onOpenScoresheet={(matchId) => setActiveMatchId(matchId)} />
+          </AdminLoginGate>
         )}
         {section === 'admin' && (
-          <AdminPanelView onOpenScoresheet={(matchId) => setActiveMatchId(matchId)} />
+          <AdminLoginGate context="admin" onBackToPublic={() => setSection('public')}>
+            <AdminPanelView onOpenScoresheet={(matchId) => setActiveMatchId(matchId)} />
+          </AdminLoginGate>
         )}
       </main>
 
@@ -207,8 +243,10 @@ function LafpeShell() {
 
 export default function App() {
   return (
-    <ChampionshipProvider>
-      <LafpeShell />
-    </ChampionshipProvider>
+    <AuthProvider>
+      <ChampionshipProvider>
+        <LafpeShell />
+      </ChampionshipProvider>
+    </AuthProvider>
   )
 }

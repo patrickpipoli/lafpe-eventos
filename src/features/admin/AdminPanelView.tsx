@@ -6,16 +6,19 @@ import {
   CloudOff,
   Download,
   Layers,
+  LogOut,
   Minus,
   Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Trophy,
   Users,
   X,
 } from 'lucide-react'
 import { TeamBadge } from '../../components/ui/TeamBadge'
+import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
 import { buildTeamMap } from '../../utils/tournamentEngine'
 import { ChampionshipBuilderModal } from './ChampionshipBuilderModal'
@@ -54,6 +57,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
     resetDemoData,
     notify,
   } = useChampionship()
+  const { user, authoritySource, signOut } = useAuth()
 
   const { championship, teams, athletes, matches } = activeDataset
 
@@ -170,6 +174,30 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {user && (
+              <div className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-pitch-800/80 px-3 text-xs text-pitch-100">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-gold-500" />
+                <div className="min-w-0 leading-tight">
+                  <span className="block max-w-[180px] truncate font-semibold text-white">
+                    {user.email}
+                  </span>
+                  <span className="block text-[10px] text-pitch-100/75">
+                    {authoritySource === 'custom_claim'
+                      ? 'Autorizado via claim admin'
+                      : 'Autorizado via admins/{uid}'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="ui-press ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+                  title="Sair da sessão administrativa"
+                  aria-label="Sair"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setBuilderOpen(true)}

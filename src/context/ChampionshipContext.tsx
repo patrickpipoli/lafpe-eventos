@@ -17,8 +17,12 @@ import {
   saveLocalDatasets,
   syncDatasetToFirestore,
   upsertAthleteFirestore,
+  upsertChampionshipFirestore,
+  upsertMatchesBatchFirestore,
   upsertMatchFirestore,
+  upsertTeamFirestore,
 } from '../services/repository'
+import { useAuth } from './AuthContext'
 import type {
   Athlete,
   ChampionshipDataset,
@@ -102,19 +106,31 @@ function makeId(prefix: string): string {
 }
 
 export function ChampionshipProvider({ children }: { children: ReactNode }) {
+  const { user, isAdmin } = useAuth()
   const [datasets, setDatasets] = useState<ChampionshipDataset[]>(() => loadLocalDatasets())
   const [activeChampionshipId, setActiveChampionshipId] = useState<string>(
     () => loadLocalDatasets()[0]?.championship.id ?? BOLETIM_16_CHAMPIONSHIP_ID,
   )
   const [toasts, setToasts] = useState<ToastItem[]>([])
-  const [connection, setConnection] = useState<FirebaseConnectionInfo>({
+  const [connectionState, setConnection] = useState<Omit<FirebaseConnectionInfo, 'authStatus'>>({
     configured: isFirebaseConfigured,
     projectId: configuredFirebaseProjectId,
     mode: isFirebaseConfigured ? 'firestore' : 'local_offline',
-    authStatus: isFirebaseConfigured ? 'anonymous_or_guest' : 'unconfigured',
     lastSyncAt: null,
     lastError: null,
   })
+
+  const connection = useMemo<FirebaseConnectionInfo>(
+    () => ({
+      ...connectionState,
+      authStatus: !isFirebaseConfigured
+        ? 'unconfigured'
+        : user && isAdmin
+          ? 'signed_in'
+          : 'anonymous_or_guest',
+    }),
+    [connectionState, user, isAdmin],
+  )
 
   const notify = useCallback((message: string, tone: ToastItem['tone'] = 'success') => {
     const id = makeId('toast')
@@ -302,14 +318,17 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       setDatasets((prev) => [newDataset, ...prev])
       setActiveChampionshipId(champId)
 
-      if (isFirebaseConfigured) {
-        void syncDatasetToFirestore(newDataset).catch(() => {})
+      if (isFirebaseConfigured && isAdmin) {
+        void syncDatasetToFirestore(newDataset).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Erro ao gravar campeonato no Firestore.'
+          notify(msg, 'error')
+        })
       }
 
       notify(`Campeonato "${newDataset.championship.shortName}" criado com ${groups.length} grupo(s).`)
       return champId
     },
-    [notify],
+    [isAdmin, notify],
   )
 
   const updateGroupConfig = useCallback(
@@ -318,6 +337,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       groupId: string,
       patch: Partial<Pick<GroupConfig, 'name' | 'qualifiersCount' | 'eliminatedCount'>>,
     ) => {
+      let updatedChamp: ChampionshipDataset['championship'] | null = null
       mutateDataset(championshipId, (ds) => {
         const groups = ds.championship.groups.map((g) => {
           if (g.id !== groupId) return g
@@ -331,23 +351,27 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             eliminatedCount,
           }
         })
+        updatedChamp = { ...ds.championship, groups, updatedAt: new Date().toISOString() }
         return {
           ...ds,
-          championship: { ...ds.championship, groups, updatedAt: new Date().toISOString() },
+          championship: updatedChamp,
         }
       })
+      if (isFirebaseConfigured && isAdmin && updatedChamp) {
+        void upsertChampionshipFirestore(updatedChamp).catch(() => {})
+      }
       notify('Configuração do grupo atualizada.')
     },
-    [mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const addGroupToChampionship = useCallback(
     (championshipId: string, name: string, qualifiersCount: number) => {
       const clean = name.trim()
       if (!clean) return
-      mutateDataset(championshipId, (ds) => ({
-        ...ds,
-        championship: {
+      let updatedChamp: ChampionshipDataset['championship'] | null = null
+      mutateDataset(championshipId, (ds) => {
+        updatedChamp = {
           ...ds.championship,
           groups: [
             ...ds.championship.groups,
@@ -360,11 +384,18 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             },
           ],
           updatedAt: new Date().toISOString(),
-        },
-      }))
+        }
+        return {
+          ...ds,
+          championship: updatedChamp,
+        }
+      })
+      if (isFirebaseConfigured && isAdmin && updatedChamp) {
+        void upsertChampionshipFirestore(updatedChamp).catch(() => {})
+      }
       notify(`Grupo "${clean}" adicionado ao campeonato.`)
     },
-    [mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const addTeamToGroup = useCallback(
@@ -384,10 +415,9 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         accentColor,
       }
 
-      mutateDataset(championshipId, (ds) => ({
-        ...ds,
-        teams: [...ds.teams, newTeam],
-        championship: {
+      let updatedChamp: ChampionshipDataset['championship'] | null = null
+      mutateDataset(championshipId, (ds) => {
+        updatedChamp = {
           ...ds.championship,
           groups: ds.championship.groups.map((g) => {
             if (g.id !== groupId) return g
@@ -399,13 +429,23 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             }
           }),
           updatedAt: new Date().toISOString(),
-        },
-      }))
+        }
+        return {
+          ...ds,
+          teams: [...ds.teams, newTeam],
+          championship: updatedChamp,
+        }
+      })
+
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertTeamFirestore(newTeam).catch(() => {})
+        if (updatedChamp) void upsertChampionshipFirestore(updatedChamp).catch(() => {})
+      }
 
       notify(`Equipe ${cleanName} adicionada.`)
       return newTeam
     },
-    [activeDataset.teams.length, mutateDataset, notify],
+    [activeDataset.teams.length, isAdmin, mutateDataset, notify],
   )
 
   const generateKnockoutStage = useCallback(
@@ -603,22 +643,29 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         })
       }
 
+      let updatedChamp: ChampionshipDataset['championship'] | null = null
       mutateDataset(championshipId, (curr) => {
         const keepGroupMatches = curr.matches.filter((m) => m.stage === 'group_stage')
+        updatedChamp = {
+          ...curr.championship,
+          status: 'knockout',
+          updatedAt: now,
+        }
         return {
           ...curr,
-          championship: {
-            ...curr.championship,
-            status: 'knockout',
-            updatedAt: now,
-          },
+          championship: updatedChamp,
           matches: [...newMatches, ...keepGroupMatches],
         }
       })
 
+      if (isFirebaseConfigured && isAdmin) {
+        if (updatedChamp) void upsertChampionshipFirestore(updatedChamp).catch(() => {})
+        void upsertMatchesBatchFirestore(newMatches).catch(() => {})
+      }
+
       notify(`Chaveamento do mata-mata gerado com ${newMatches.length} jogo(s).`)
     },
-    [datasets, mutateDataset, notify],
+    [datasets, isAdmin, mutateDataset, notify],
   )
 
   const addAthlete = useCallback(
@@ -645,14 +692,17 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         athletes: [...ds.athletes, athlete],
       }))
 
-      if (isFirebaseConfigured) {
-        void upsertAthleteFirestore(athlete).catch(() => {})
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertAthleteFirestore(athlete).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Erro ao salvar atleta no Firestore.'
+          notify(msg, 'error')
+        })
       }
 
       notify(`${athlete.name} inscrito com sucesso.`)
       return athlete
     },
-    [mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const updateAthlete = useCallback(
@@ -674,12 +724,12 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           return updated
         }),
       }))
-      if (isFirebaseConfigured && updated) {
+      if (isFirebaseConfigured && isAdmin && updated) {
         void upsertAthleteFirestore(updated).catch(() => {})
       }
       notify('Cadastro do atleta atualizado.')
     },
-    [mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const removeAthlete = useCallback(
@@ -688,12 +738,12 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         ...ds,
         athletes: ds.athletes.filter((a) => a.id !== athleteId),
       }))
-      if (isFirebaseConfigured) {
+      if (isFirebaseConfigured && isAdmin) {
         void removeAthleteFirestore(championshipId, athleteId).catch(() => {})
       }
       notify('Atleta removido da lista de inscritos.', 'info')
     },
-    [mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const createMatch = useCallback(
@@ -703,14 +753,14 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         id: makeId('m'),
         championshipId: input.championshipId,
         stage: input.stage,
-        groupId: input.groupId,
+        groupId: input.groupId?.trim() ? input.groupId : undefined,
         roundLabel: input.roundLabel.trim() || 'Jogo',
         homeTeamId: input.homeTeamId,
         awayTeamId: input.awayTeamId,
         homeScore: null,
         awayScore: null,
-        scheduledDate: input.scheduledDate,
-        scheduledTime: input.scheduledTime,
+        scheduledDate: input.scheduledDate || null,
+        scheduledTime: input.scheduledTime || null,
         venue: input.venue.trim() || 'Estádio Mangueirão',
         status: 'scheduled',
         events: [],
@@ -722,25 +772,25 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         matches: [match, ...ds.matches],
       }))
 
-      if (isFirebaseConfigured) {
+      if (isFirebaseConfigured && isAdmin) {
         void upsertMatchFirestore(match).catch(() => {})
       }
 
       notify('Partida agendada com sucesso.')
       return match
     },
-    [mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const saveScoresheet = useCallback(
     (championshipId: string, matchId: string, payload: SaveScoresheetPayload) => {
       const now = new Date().toISOString()
-      let savedMatch: Match | null = null
+      let matchesToPersist: Match[] = []
 
       mutateDataset(championshipId, (ds) => {
         const updatedMatches = ds.matches.map((m) => {
           if (m.id !== matchId) return m
-          savedMatch = {
+          return {
             ...m,
             homeScore: payload.homeScore,
             awayScore: payload.awayScore,
@@ -748,21 +798,31 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             awayPenalties: payload.awayPenalties ?? null,
             status: payload.status,
             events: payload.events,
-            notes: payload.notes,
+            notes: payload.notes?.trim() ? payload.notes.trim() : undefined,
             updatedAt: now,
           }
-          return savedMatch
         })
 
         const propagated = propagateKnockoutBracket(updatedMatches)
+        matchesToPersist = propagated.filter((m) => {
+          if (m.id === matchId) return true
+          const prev = ds.matches.find((old) => old.id === m.id)
+          return Boolean(
+            prev && (prev.homeTeamId !== m.homeTeamId || prev.awayTeamId !== m.awayTeamId),
+          )
+        })
+
         return {
           ...ds,
           matches: propagated,
         }
       })
 
-      if (isFirebaseConfigured && savedMatch) {
-        void upsertMatchFirestore(savedMatch).catch(() => {})
+      if (isFirebaseConfigured && isAdmin && matchesToPersist.length > 0) {
+        void upsertMatchesBatchFirestore(matchesToPersist).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Erro ao salvar súmula no Firestore.'
+          notify(msg, 'error')
+        })
       }
 
       notify(
@@ -771,7 +831,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           : 'Súmula salva em andamento.',
       )
     },
-    [mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const syncActiveToFirestore = useCallback(async () => {
@@ -779,21 +839,30 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       notify('Configure as chaves VITE_FIREBASE_* no .env para sincronizar com o Firestore.', 'info')
       return
     }
+    if (!isAdmin) {
+      notify(
+        'Faça login com uma conta cadastrada em admins/{uid} para sincronizar com o Firestore.',
+        'error',
+      )
+      return
+    }
     try {
-      await syncDatasetToFirestore(activeDataset)
+      const summary = await syncDatasetToFirestore(activeDataset)
       setConnection((prev) => ({
         ...prev,
         mode: 'firestore',
         lastSyncAt: new Date().toISOString(),
         lastError: null,
       }))
-      notify(`Dados de "${activeDataset.championship.shortName}" sincronizados no Firestore.`)
+      notify(
+        `Sincronizado sem duplicidades: ${summary.teamsCount} equipes, ${summary.athletesCount} atletas e ${summary.matchesCount} jogos no Firestore.`,
+      )
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erro ao gravar no Firestore.'
       setConnection((prev) => ({ ...prev, lastError: msg }))
       notify(msg, 'error')
     }
-  }, [activeDataset, notify])
+  }, [activeDataset, isAdmin, notify])
 
   const resetDemoData = useCallback(() => {
     const fresh = resetLocalToBoletim16()

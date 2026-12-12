@@ -1,6 +1,6 @@
 # LAFPE Eventos Esportivos — Plataforma Web & Súmula Digital
 
-Plataforma web responsiva (mobile-first) da **LAFPE Eventos Esportivos** (`@lafpeeventos`), desenvolvida pela **Digital Lab** (`somosdigitallab.site`), com arquitetura voltada para **Firebase (Firestore, Auth e Hosting)** — 100% isolada de qualquer setup Supabase.
+Plataforma web responsiva (mobile-first) da **LAFPE Eventos Esportivos** (`@lafpeeventos`), desenvolvida pela **Digital Lab** (`somosdigitallab.site`), com banco principal **Cloud Firestore** no projeto Firebase dedicado `lafpe-eventos-esportivos` — **100% isolado de qualquer setup Supabase**.
 
 ## Carga Inicial Oficial — Boletim 16 (09/12/2026 — Iguape)
 
@@ -10,25 +10,15 @@ O sistema inicia populado exclusivamente com os dados oficiais do **Boletim 16 �
 - **34 resultados da 1ª fase** listados no boletim.
 - **Artilharia, cartões amarelos, cartões vermelhos e suspensos ativos**, cadastrando apenas atletas e membros de comissão técnica nominalmente citados no Boletim 16 (sem inventar elencos).
 
-## Funcionalidades Principais
+## Infraestrutura Firebase (`lafpe-eventos-esportivos`)
 
-1. **Portal Público Mobile-First**:
-   - Classificação por grupo com faixa de classificação configurável.
-   - Próximos jogos das quartas de final com alerta de atletas suspensos, chaveamento vivo do mata-mata e histórico da 1ª fase.
-   - Artilharia, cartões amarelos (pendurados e cumpridos), cartões vermelhos e painel de suspensos.
-   - Visualização de elenco por equipe.
-2. **Painel Admin Responsivo**:
-   - Criação de novos campeonatos com **grupos livres**, definição de **quantos classificam e quantos não classificam** por grupo e geração automática do mata-mata.
-   - **Inscrição contínua de atletas** antes do início ou a qualquer momento durante o campeonato.
-   - Agendamento de partidas e controle de sincronização com Firestore.
-3. **Súmula Digital Rápida (Desktop e Celular)**:
-   - Exibe os atletas já vinculados às equipes do jogo com alertas visuais de **SUSPENSO** e **PENDURADO (2 CA)**.
-   - Permite **inscrever um novo atleta diretamente dentro da súmula** no momento do jogo.
-   - Registro rápido de placar, pênaltis (mata-mata), autor do gol, gol contra e cartões amarelo/vermelho, atualizando artilharia, disciplina e chaveamento ao salvar.
+- **Cloud Firestore**: banco `(default)` provisionado em `southamerica-east1` (São Paulo), com `firestore.rules` e `firestore.indexes.json` publicados.
+- **Firebase Authentication**: provedor **E-mail/Senha** habilitado para proteger o Painel Admin e a Súmula Digital.
+- **Firebase Hosting**: site padrão provisionado em `https://lafpe-eventos-esportivos.web.app`.
 
-## Configuração do Firebase
+### Variáveis de Ambiente (`.env`)
 
-Copie `.env.example` para `.env` e preencha com as credenciais do Web App do projeto Firebase da LAFPE:
+Copie `.env.example` para `.env` e preencha com as credenciais do Web App do projeto Firebase da LAFPE (o arquivo `.env` é ignorado pelo Git):
 
 ```bash
 VITE_FIREBASE_API_KEY=...
@@ -39,7 +29,26 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=...
 VITE_FIREBASE_APP_ID=...
 ```
 
-Enquanto o `.env` não estiver preenchido, a plataforma opera em **modo local offline-first** (`localStorage` com a carga oficial do Boletim 16). Assim que o Firebase for conectado, utilize o botão **Sincronizar com Firestore** no Painel Admin para enviar a carga inicial para as coleções `championships/{id}/{teams,athletes,matches}`.
+### Como Cadastrar um Administrador (`admins/{uid}`)
+
+As regras em `firestore.rules` liberam leitura pública no portal (`championships`, `teams`, `athletes`, `matches`) e restringem todas as escritas a administradores autenticados validados por:
+- Custom claim `role == "admin"`, **ou**
+- Existência do documento `/admins/{uid}` no Cloud Firestore (a coleção `admins` não é gravável nem listável pelo cliente — apenas o próprio usuário autenticado pode ler `/admins/{uid}`).
+
+Passo a passo para liberar o primeiro organizador/mesário:
+1. No **Firebase Console** (`lafpe-eventos-esportivos`) → **Authentication → Users → Add user**, crie o usuário com E-mail e Senha e copie o **User UID**.
+2. Em **Firestore Database → Start collection**, crie a coleção `admins`.
+3. Crie um documento cujo **Document ID** seja exatamente o **UID** copiado acima, com os campos recomendados para auditoria:
+   ```json
+   {
+     "email": "organizador@lafpe.com.br",
+     "role": "admin",
+     "active": true,
+     "createdAt": "2026-12-12T00:00:00.000Z"
+   }
+   ```
+4. Faça login na plataforma (aba **Painel Admin** ou **Súmula Rápida**). Caso faça login antes de criar o documento, a própria tela exibirá seu UID com botão **Copiar UID** e **Reverificar permissão**.
+5. No **Painel Admin**, clique em **Sincronizar com Firestore** para gravar a carga oficial do Boletim 16 (operação idempotente com IDs determinísticos e `merge: true`, sem duplicar registros).
 
 ## Scripts
 

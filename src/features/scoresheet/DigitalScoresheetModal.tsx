@@ -14,9 +14,12 @@ import {
   UserPlus,
   X,
 } from 'lucide-react'
+import { AdminLoginGate } from '../../components/auth/AdminLoginGate'
 import { MatchStatusBadge } from '../../components/ui/StatusBadge'
 import { TeamBadge } from '../../components/ui/TeamBadge'
+import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { isFirebaseConfigured } from '../../services/firebase'
 import type {
   Athlete,
   ComputedDisciplineRow,
@@ -487,6 +490,7 @@ function TeamRosterPanel({
 
 export function DigitalScoresheetModal({ matchId, onClose }: DigitalScoresheetModalProps) {
   const { activeDataset } = useChampionship()
+  const { isAdmin } = useAuth()
 
   const match = useMemo(
     () => (matchId ? activeDataset.matches.find((m) => m.id === matchId) ?? null : null),
@@ -494,6 +498,35 @@ export function DigitalScoresheetModal({ matchId, onClose }: DigitalScoresheetMo
   )
 
   if (!matchId || !match) return null
+
+  if (isFirebaseConfigured && !isAdmin) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Login obrigatório para Súmula Digital"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+        onClick={onClose}
+      >
+        <div
+          className="ui-enter relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar login da súmula"
+            className="absolute top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <AdminLoginGate context="scoresheet" compact onBackToPublic={onClose}>
+            <div />
+          </AdminLoginGate>
+        </div>
+      </div>
+    )
+  }
 
   return <DigitalScoresheetDialog key={match.id} match={match} onClose={onClose} />
 }
