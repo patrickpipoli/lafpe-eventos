@@ -1,0 +1,138 @@
+{
+  "project": "LAFPE Eventos Esportivos — Reel de Lançamento da Plataforma",
+  "client": {
+    "name": "LAFPE Eventos Esportivos",
+    "handle": "@lafpeeventos",
+    "region": "Iguape — SP e Vale do Ribeira"
+  },
+  "studio": {
+    "name": "Digital Lab",
+    "website": "somosdigitallab.site"
+  },
+  "format": {
+    "aspectRatio": "9:16",
+    "resolution": {
+      "width": 1080,
+      "height": 1920
+    },
+    "fps": 30,
+    "durationSeconds": 32,
+    "totalFrames": 960,
+    "targets": ["Instagram Reels", "YouTube Shorts", "TikTok", "WhatsApp Status"],
+    "safeZones": {
+      "topPx": 268,
+      "bottomPx": 384,
+      "rightPx": 160,
+      "leftPx": 64
+    }
+  },
+  "brandSystem": {
+    "palette": {
+      "pitch950": "#0A0B0D",
+      "pitch900": "#13151A",
+      "pitch800": "#1D2027",
+      "lafpeGold": "#F5C400",
+      "lafpeGoldLight": "#FFD426",
+      "crispWhite": "#FFFFFF",
+      "qualGreen": "#15945D",
+      "redCard": "#DC2626",
+      "postponedAmber": "#F59E0B"
+    },
+    "typography": {
+      "display": "Sora",
+      "scoreboard": "Barlow Condensed",
+      "body": "Manrope"
+    },
+    "assets": {
+      "lafpeLogo": "../../public/lafpe-logo.png",
+      "iguapeCrest": "../../public/iguape-brasao.png"
+    }
+  },
+  "voiceDirection": {
+    "language": "pt-BR",
+    "style": "Natural, direto, caloroso e esportivo — ritmo de transmissão moderna de futebol amador, sem exageros publicitários ou tom robótico.",
+    "pace": "145-155 palavras por minuto, pausas respiradas entre vírgulas, firmeza nos nomes próprios (LAFPE, Iguape, Digital Lab).",
+    "recommendedVoices": [
+      "Locução humana PT-BR (masculina ou feminina, timbre firme e natural)",
+      "Edge Neural TTS / Azure: pt-BR-AntonioNeural ou pt-BR-ThalitaMultilingualNeural (rate +4%)",
+      "ElevenLabs: voz brasileira esportiva/conversacional (stability 0.55, similarity 0.78)"
+    ]
+  },
+  "soundDesign": {
+    "musicBed": "Percussão moderna + batida eletrônica esportiva limpa (118-124 BPM), -18 LUFS sob a locução, ducking automático em -22 LUFS durante a fala.",
+    "sfxCues": [
+      { "time": 0.0, "cue": "Impacto grave sutil + apito distante suave de abertura" },
+      { "time": 5.0, "cue": "Whoosh rápido de transição de tela mobile" },
+      { "time": 12.0, "cue": "Swipe tátil suave na troca de campeonatos" },
+      { "time": 20.0, "cue": "Pop limpo de notificação ao surgir aviso de placar/adiamento" },
+      { "time": 27.0, "cue": "Subida percussiva curta e resolução limpa no encerramento" }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "cena-1",
+      "number": 1,
+      "title": "Abertura",
+      "startSec": 0,
+      "endSec": 5,
+      "startFrame": 0,
+      "endFrame": 150,
+      "visualDirection": "Identidade da LAFPE Eventos Esportivos (@lafpeeventos) e assinatura da Digital Lab (somosdigitallab.site), com clima de bola rolando, faixas de estádio iluminadas em preto/ouro e silhueta do celular abrindo a plataforma instantaneamente.",
+      "motionChoreography": "Escudo LAFPE surge com spring-pop (0.0s-0.8s), luz dourada cruza o gramado estilizado, selo @lafpeeventos e prévia mobile sobem com parallax suave, assinatura discreta Digital Lab entra em 2.6s.",
+      "narration": "A LAFPE Eventos Esportivos agora tem uma plataforma para quem joga e para quem acompanha cada lance.",
+      "caption": "LAFPE Eventos Esportivos: tudo na palma da mão."
+    },
+    {
+      "id": "cena-2",
+      "number": 2,
+      "title": "Acesso do público e dos atletas",
+      "startSec": 5,
+      "endSec": 12,
+      "startFrame": 150,
+      "endFrame": 360,
+      "visualDirection": "Tela mobile em destaque mostrando classificação de grupos (Grupo I — Aloha, Nacional, Atlético Juniors), chaveamento mata-mata (Quartas e Semis), artilharia (Matheus Davies / Guilherme Mendes), cartões, suspensos e elencos oficiais.",
+      "motionChoreography": "Mockup 3D gira suavemente para o centro; chips de navegação alternam automaticamente entre Tabela, Mata-Mata, Artilharia/Disciplina e Elencos com transições de 220ms cubic-bezier(0.22, 1, 0.36, 1).",
+      "narration": "Aqui, torcedor e atleta acompanham tabela, mata-mata, artilharia, cartões, suspensos e elencos direto no celular, sem complicação.",
+      "caption": "Tabela, mata-mata, artilharia, cartões e elencos no celular."
+    },
+    {
+      "id": "cena-3",
+      "number": 3,
+      "title": "Vários campeonatos em um só lugar",
+      "startSec": 12,
+      "endSec": 20,
+      "startFrame": 360,
+      "endFrame": 600,
+      "visualDirection": "Transição em carrossel/hub mostrando o Campeonato Iguapense Amador Livre 2026 (com brasão de Iguape) junto com outros campeonatos da liga LAFPE reunidos no mesmo ambiente mobile.",
+      "motionChoreography": "Card principal de Iguape 2026 em destaque dourado desliza revelando o seletor multi-campeonatos da liga (Copa Litoral, Veteranos 40+, Sub-20) com indicador de plataforma unificada.",
+      "narration": "E não para por aí: dá para acompanhar o campeonato de Iguape e outros campeonatos da liga no mesmo lugar.",
+      "caption": "Iguape e outros campeonatos da liga em um só lugar."
+    },
+    {
+      "id": "cena-4",
+      "number": 4,
+      "title": "Atualizações de jogos e transparência",
+      "startSec": 20,
+      "endSec": 27,
+      "startFrame": 600,
+      "endFrame": 810,
+      "visualDirection": "Destaque para placares ao vivo, agenda oficial no Estádio Mangueirão e card transparente de mudança de horário e jogo adiado (badge 'JOGO ADIADO' com nova data clara).",
+      "motionChoreography": "Placar pulsa com indicador AO VIVO em verde/ouro, agenda desliza com horários nítidos e cartão de aviso de adiamento ganha foco com borda âmbar de alta legibilidade.",
+      "narration": "Placares, horários e atualizações de partidas, incluindo adiamentos, ficam claros para todo mundo.",
+      "caption": "Placares, agenda e atualizações em tempo real."
+    },
+    {
+      "id": "cena-5",
+      "number": 5,
+      "title": "Encerramento e crédito",
+      "startSec": 27,
+      "endSec": 32,
+      "startFrame": 810,
+      "endFrame": 960,
+      "visualDirection": "Encerramento limpo em fundo obsidian LAFPE com escudo oficial, @lafpeeventos em destaque e crédito discreto e elegante de desenvolvimento da Digital Lab (somosdigitallab.site).",
+      "motionChoreography": "Logo LAFPE centraliza com brilho dourado controlado, @lafpeeventos entra em tipografia display Sora e barra inferior discreta apresenta 'Desenvolvido por Digital Lab • somosdigitallab.site'.",
+      "narration": "Acompanhe as competições da LAFPE Eventos Esportivos. Plataforma desenvolvida pela Digital Lab.",
+      "caption": "@lafpeeventos • Desenvolvido por Digital Lab (somosdigitallab.site)"
+    }
+  ]
+}

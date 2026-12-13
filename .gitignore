@@ -29,3 +29,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Heavy rendered media/motion exports (keep scripts, storyboard & captions versioned)
+media/**/renders/
+media/**/*.mp4
+media/**/*.mov
+media/**/*.webm
+media/**/*.mkv
+media/**/*.wav
+media/**/*.mp3
+media/**/*.m4a
