@@ -60,10 +60,10 @@ export const Scene2AccessAndStats: React.FC = () => {
 
   const shellIn = spring({ frame, fps, config: { damping: 16, stiffness: 110 } })
 
-  // 3 clean sub-views inside the 210-frame (7s) window:
-  // 0-72: Tabela | 72-142: Mata-Mata | 142-210: Artilharia, Cartões & Elencos
-  const activeTab = frame < 72 ? 0 : frame < 142 ? 1 : 2
-  const tabStartFrame = activeTab === 0 ? 0 : activeTab === 1 ? 72 : 142
+  // 3 clean sub-views inside the 285-frame (9.5s) window:
+  // 0-95: Tabela | 95-190: Mata-Mata | 190-285: Artilharia, Cartões & Elencos
+  const activeTab = frame < 95 ? 0 : frame < 190 ? 1 : 2
+  const tabStartFrame = activeTab === 0 ? 0 : activeTab === 1 ? 95 : 190
   const tabEnter = spring({
     frame: frame - tabStartFrame,
     fps,

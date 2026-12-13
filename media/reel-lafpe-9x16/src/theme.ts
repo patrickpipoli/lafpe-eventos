@@ -1,8 +1,8 @@
 export const WIDTH = 1080
 export const HEIGHT = 1920
 export const FPS = 30
-export const TOTAL_SECONDS = 32
-export const TOTAL_FRAMES = TOTAL_SECONDS * FPS // 960
+export const TOTAL_FRAMES = 1140 // 38.0s synced to natural PT-BR narration (L-A-F-P-E spelled out)
+export const TOTAL_SECONDS = TOTAL_FRAMES / FPS
 
 export const COLORS = {
   pitch950: '#0A0B0D',
@@ -35,6 +35,7 @@ export interface SceneMeta {
   label: string
   startFrame: number
   durationInFrames: number
+  audioFile: string
   caption: string
   narration: string
 }
@@ -45,17 +46,19 @@ export const SCENES: SceneMeta[] = [
     number: 1,
     label: 'CENA 1 • ABERTURA',
     startFrame: 0,
-    durationInFrames: 150, // 0s - 5s
+    durationInFrames: 210, // 0.0s - 7.0s (audio ~6.50s)
+    audioFile: 'audio/cena-1.mp3',
     caption: 'LAFPE Eventos Esportivos: tudo na palma da mão.',
     narration:
-      'A LAFPE Eventos Esportivos agora tem uma plataforma para quem joga e para quem acompanha cada lance.',
+      'A L-A-F-P-E Eventos Esportivos agora tem uma plataforma para quem joga e para quem acompanha cada lance.',
   },
   {
     id: 'cena-2',
     number: 2,
     label: 'CENA 2 • NO CELULAR',
-    startFrame: 150,
-    durationInFrames: 210, // 5s - 12s
+    startFrame: 210,
+    durationInFrames: 285, // 7.0s - 16.5s (audio ~9.07s)
+    audioFile: 'audio/cena-2.mp3',
     caption: 'Tabela, mata-mata, artilharia, cartões e elencos no celular.',
     narration:
       'Aqui, torcedor e atleta acompanham tabela, mata-mata, artilharia, cartões, suspensos e elencos direto no celular, sem complicação.',
@@ -64,8 +67,9 @@ export const SCENES: SceneMeta[] = [
     id: 'cena-3',
     number: 3,
     label: 'CENA 3 • A LIGA',
-    startFrame: 360,
-    durationInFrames: 240, // 12s - 20s
+    startFrame: 495,
+    durationInFrames: 195, // 16.5s - 23.0s (audio ~6.12s)
+    audioFile: 'audio/cena-3.mp3',
     caption: 'Iguape e outros campeonatos da liga em um só lugar.',
     narration:
       'E não para por aí: dá para acompanhar o campeonato de Iguape e outros campeonatos da liga no mesmo lugar.',
@@ -74,8 +78,9 @@ export const SCENES: SceneMeta[] = [
     id: 'cena-4',
     number: 4,
     label: 'CENA 4 • TEMPO REAL',
-    startFrame: 600,
-    durationInFrames: 210, // 20s - 27s
+    startFrame: 690,
+    durationInFrames: 216, // 23.0s - 30.2s (audio ~6.74s)
+    audioFile: 'audio/cena-4.mp3',
     caption: 'Placares, agenda e atualizações em tempo real.',
     narration:
       'Placares, horários e atualizações de partidas, incluindo adiamentos, ficam claros para todo mundo.',
@@ -84,10 +89,11 @@ export const SCENES: SceneMeta[] = [
     id: 'cena-5',
     number: 5,
     label: 'CENA 5 • @LAFPEEVENTOS',
-    startFrame: 810,
-    durationInFrames: 150, // 27s - 32s
+    startFrame: 906,
+    durationInFrames: 234, // 30.2s - 38.0s (audio ~7.39s)
+    audioFile: 'audio/cena-5.mp3',
     caption: '@lafpeeventos • Desenvolvido por Digital Lab (somosdigitallab.site)',
     narration:
-      'Acompanhe as competições da LAFPE Eventos Esportivos. Plataforma desenvolvida pela Digital Lab.',
+      'Acompanhe as competições da L-A-F-P-E Eventos Esportivos. Plataforma desenvolvida pela Digital Lab.',
   },
 ]

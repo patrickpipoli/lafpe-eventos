@@ -5,6 +5,7 @@
   "description": "Remotion 9:16 vertical motion graphics reel for LAFPE Eventos Esportivos (@lafpeeventos) by Digital Lab",
   "scripts": {
     "studio": "remotion studio src/index.ts",
+    "voiceover": "node scripts/generate-voiceover.mjs",
     "render": "remotion render src/index.ts LafpeReel9x16 renders/lafpe-reel-9x16-preview.mp4 --codec=h264 --crf=18",
     "render:still-c1": "remotion still src/index.ts LafpeReel9x16 renders/still-c1.png --frame=60",
     "render:still-c2": "remotion still src/index.ts LafpeReel9x16 renders/still-c2.png --frame=210",
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
+    "msedge-tts": "^2.1.1",
     "typescript": "^5.8.0"
   }
 }

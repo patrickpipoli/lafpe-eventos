@@ -1,6 +1,7 @@
 import type React from 'react'
 import {
   AbsoluteFill,
+  Audio,
   Img,
   Sequence,
   interpolate,
@@ -93,7 +94,7 @@ export const LafpeReel9x16: React.FC = () => {
           left: 48,
           right: 48,
           display: 'grid',
-          gridTemplateColumns: '5fr 7fr 8fr 7fr 5fr',
+          gridTemplateColumns: '210fr 285fr 195fr 216fr 234fr',
           gap: 12,
           zIndex: 20,
         }}
@@ -197,18 +198,33 @@ export const LafpeReel9x16: React.FC = () => {
       >
         <Sequence from={SCENES[0].startFrame} durationInFrames={SCENES[0].durationInFrames}>
           <Scene1Opening />
+          <Sequence from={6}>
+            <Audio src={staticFile(SCENES[0].audioFile)} volume={1} />
+          </Sequence>
         </Sequence>
         <Sequence from={SCENES[1].startFrame} durationInFrames={SCENES[1].durationInFrames}>
           <Scene2AccessAndStats />
+          <Sequence from={6}>
+            <Audio src={staticFile(SCENES[1].audioFile)} volume={1} />
+          </Sequence>
         </Sequence>
         <Sequence from={SCENES[2].startFrame} durationInFrames={SCENES[2].durationInFrames}>
           <Scene3MultiLeague />
+          <Sequence from={6}>
+            <Audio src={staticFile(SCENES[2].audioFile)} volume={1} />
+          </Sequence>
         </Sequence>
         <Sequence from={SCENES[3].startFrame} durationInFrames={SCENES[3].durationInFrames}>
           <Scene4ScoresAndUpdates />
+          <Sequence from={6}>
+            <Audio src={staticFile(SCENES[3].audioFile)} volume={1} />
+          </Sequence>
         </Sequence>
         <Sequence from={SCENES[4].startFrame} durationInFrames={SCENES[4].durationInFrames}>
           <Scene5Outro />
+          <Sequence from={6}>
+            <Audio src={staticFile(SCENES[4].audioFile)} volume={1} />
+          </Sequence>
         </Sequence>
       </div>
 

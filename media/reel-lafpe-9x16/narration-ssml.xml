@@ -1,24 +1,24 @@
 <speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">
   <voice name="pt-BR-AntonioNeural">
-    <prosody rate="+4%" pitch="+0st">
-      <!-- Cena 1: 0s a 5s -->
-      A <emphasis level="moderate">LAFPE Eventos Esportivos</emphasis> agora tem uma plataforma para quem joga e para quem acompanha cada lance.
+    <prosody rate="+10%" pitch="+0st">
+      <!-- Cena 1: 0.0s a 7.0s (LAFPE soletrado: Éle A Éfe Pê É) -->
+      A <emphasis level="moderate">Éle A Éfe Pê É Eventos Esportivos</emphasis> agora tem uma plataforma para quem joga e para quem acompanha cada lance.
       <break time="350ms"/>
 
-      <!-- Cena 2: 5s a 12s -->
+      <!-- Cena 2: 7.0s a 16.5s -->
       Aqui, torcedor e atleta acompanham tabela, mata-mata, artilharia, cartões, suspensos e elencos direto no celular, sem complicação.
       <break time="380ms"/>
 
-      <!-- Cena 3: 12s a 20s -->
+      <!-- Cena 3: 16.5s a 23.0s -->
       E não para por aí: dá para acompanhar o campeonato de <emphasis level="moderate">Iguape</emphasis> e outros campeonatos da liga no mesmo lugar.
       <break time="380ms"/>
 
-      <!-- Cena 4: 20s a 27s -->
+      <!-- Cena 4: 23.0s a 30.2s -->
       Placares, horários e atualizações de partidas, incluindo adiamentos, ficam claros para todo mundo.
       <break time="350ms"/>
 
-      <!-- Cena 5: 27s a 32s -->
-      Acompanhe as competições da LAFPE Eventos Esportivos. <break time="220ms"/> Plataforma desenvolvida pela Digital Lab.
+      <!-- Cena 5: 30.2s a 38.0s (LAFPE soletrado: Éle A Éfe Pê É) -->
+      Acompanhe as competições da <emphasis level="moderate">Éle A Éfe Pê É Eventos Esportivos</emphasis>. <break time="220ms"/> Plataforma desenvolvida pela Digital Lab.
     </prosody>
   </voice>
 </speak>
