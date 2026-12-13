@@ -13,6 +13,7 @@ export interface TeamRosterModalProps {
 
 const SOURCE_LABELS: Record<RegistrationSource, string> = {
   boletim_16: 'Boletim 16',
+  official_roster: 'Ficha oficial',
   pre_tournament: 'Pré-campeonato',
   mid_tournament: 'Inscrito durante o campeonato',
   match_scoresheet: 'Inscrito na súmula',
@@ -20,6 +21,7 @@ const SOURCE_LABELS: Record<RegistrationSource, string> = {
 
 const SOURCE_STYLES: Record<RegistrationSource, string> = {
   boletim_16: 'bg-subtle text-ink-muted border-border',
+  official_roster: 'bg-subtle text-ink-muted border-border',
   pre_tournament: 'bg-subtle text-ink-muted border-border',
   mid_tournament: 'bg-pitch-50 text-pitch-800 border-pitch-600/25',
   match_scoresheet: 'bg-gold-100 text-gold-800 border-gold-500/30',
@@ -146,6 +148,14 @@ export function TeamRosterModal({
               <span className="font-semibold text-sm text-ink break-words">
                 {formatShortName(member.name)}
               </span>
+              {member.staffTitle && (
+                <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-semibold text-ink-muted">
+                  {member.staffTitle}
+                </span>
+              )}
+              {member.birthYear && (
+                <span className="text-xs text-ink-soft tabular-nums">({member.birthYear})</span>
+              )}
               {member.position && (
                 <span className="text-xs text-ink-muted">• {member.position}</span>
               )}
@@ -157,6 +167,12 @@ export function TeamRosterModal({
               >
                 {SOURCE_LABELS[member.registrationSource]}
               </span>
+
+              {member.eligibilityNote && (
+                <span className="inline-flex items-center rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                  {member.eligibilityNote}
+                </span>
+              )}
 
               {isSuspended && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-red-card px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">
@@ -277,7 +293,8 @@ export function TeamRosterModal({
         <div className="scroll-thin flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-5">
           {hasBoletim16Members && (
             <div className="rounded-xl border border-pitch-600/20 bg-pitch-50 px-3.5 py-2.5 text-xs text-pitch-900">
-              Exibindo atletas registrados no Boletim 16 e inscrições adicionais do campeonato.
+              Elenco consolidado com ficha oficial, estatísticas do Boletim 16 e inscrições
+              contínuas do campeonato (sem duplicidades).
             </div>
           )}
 

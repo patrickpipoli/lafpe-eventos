@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Clock,
   MapPin,
+  Pencil,
   Share2,
   ShieldAlert,
 } from 'lucide-react'
@@ -24,6 +25,7 @@ export interface MatchFixtureCardProps {
   actionLabel?: string
   onOpenScoresheet: (matchId: string) => void
   onShareMatch?: (matchId: string) => void
+  onEditMatch?: (match: Match) => void
   onSelectTeam?: (team: Team) => void
 }
 
@@ -58,6 +60,7 @@ export function MatchFixtureCard({
   actionLabel,
   onOpenScoresheet,
   onShareMatch,
+  onEditMatch,
   onSelectTeam,
 }: MatchFixtureCardProps) {
   const hasScore = match.homeScore !== null && match.awayScore !== null
@@ -245,6 +248,16 @@ export function MatchFixtureCard({
             )}
           </div>
 
+          {/* Postponed Notice (when postponed) */}
+          {match.status === 'postponed' && (
+            <div className="mx-3.5 mb-2.5 mt-1 flex items-start gap-2 rounded-xl border border-orange-500/35 bg-orange-100/75 px-3 py-2 text-[11px] font-semibold text-orange-900 dark:border-orange-400/35 dark:bg-orange-500/15 dark:text-orange-200">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-700 dark:text-orange-300" />
+              <span className="min-w-0 leading-snug">
+                {match.notes || 'Partida adiada pela organização — nova data a definir.'}
+              </span>
+            </div>
+          )}
+
           {/* Discipline Alerts (only when relevant) */}
           {(suspendedRows.length > 0 || pendingCount > 0) && (
             <div className="mx-3.5 mb-3 mt-1 space-y-1 rounded-xl border border-red-card/20 bg-red-100/40 px-3 py-2">
@@ -296,6 +309,21 @@ export function MatchFixtureCard({
             </span>
           )}
 
+          {onEditMatch && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onEditMatch(match)
+              }}
+              aria-label="Editar data, horário ou status da partida"
+              title="Editar partida"
+              className="ui-press inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
+            >
+              <Pencil className="h-3 w-3" />
+              <span className="hidden sm:inline">Editar</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => {
@@ -369,6 +397,21 @@ export function MatchFixtureCard({
               <Share2 className="h-3.5 w-3.5" />
             </button>
           )}
+          {onEditMatch && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onEditMatch(match)
+              }}
+              aria-label="Editar data, horário ou status da partida"
+              title="Editar partida"
+              className="ui-press inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
+            >
+              <Pencil className="h-3 w-3" />
+              <span className="hidden sm:inline">Editar</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => {
@@ -409,13 +452,13 @@ export function MatchFixtureCard({
         )}
       </div>
 
-      {/* Optional Schedule/Penalties Footnote */}
-      {(match.scheduledDate || match.scheduledTime || hasPenalties) && (
+      {/* Optional Schedule/Postponed/Penalties Footnote */}
+      {(match.scheduledDate || match.scheduledTime || hasPenalties || match.status === 'postponed') && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-surface/40 px-3 py-1.5 text-[11px] font-medium text-ink-soft">
           <span className="truncate">
-            {match.scheduledDate ? formatMatchDayLabel(match.scheduledDate) : ''}
-            {match.scheduledTime ? ` · ${match.scheduledTime}` : ''}
-            {match.venue ? ` · ${match.venue}` : ''}
+            {match.status === 'postponed'
+              ? match.notes || 'Partida adiada — nova data a definir'
+              : `${match.scheduledDate ? formatMatchDayLabel(match.scheduledDate) : ''}${match.scheduledTime ? ` · ${match.scheduledTime}` : ''}${match.venue ? ` · ${match.venue}` : ''}`}
           </span>
           {hasPenalties && (
             <span className="shrink-0 font-semibold text-gold-800 tabular-nums">

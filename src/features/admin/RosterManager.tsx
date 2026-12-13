@@ -27,6 +27,7 @@ type RosterFilter = 'all' | 'athlete' | 'staff' | 'suspended'
 
 const SOURCE_LABELS: Record<RegistrationSource, string> = {
   boletim_16: 'Boletim 16',
+  official_roster: 'Ficha oficial',
   pre_tournament: 'Pré-campeonato',
   mid_tournament: 'Inscrito em andamento',
   match_scoresheet: 'Inscrito na súmula',
@@ -34,6 +35,7 @@ const SOURCE_LABELS: Record<RegistrationSource, string> = {
 
 const SOURCE_BADGE_CLASSES: Record<RegistrationSource, string> = {
   boletim_16: 'bg-subtle text-ink-muted',
+  official_roster: 'bg-subtle text-ink-muted',
   pre_tournament: 'bg-pitch-50 text-pitch-800 border border-pitch-100',
   mid_tournament: 'bg-gold-100 text-gold-800',
   match_scoresheet: 'bg-pitch-100 text-pitch-900',
@@ -712,8 +714,15 @@ export function RosterManager() {
                                 {ath.name}
                               </span>
                               <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
-                                {ath.role === 'staff' ? 'Comissão Técnica' : 'Atleta'}
+                                {ath.role === 'staff'
+                                  ? ath.staffTitle || 'Comissão Técnica'
+                                  : 'Atleta'}
                               </span>
+                              {ath.birthYear && (
+                                <span className="text-xs text-ink-soft tabular-nums">
+                                  ({ath.birthYear})
+                                </span>
+                              )}
                               {ath.position && (
                                 <span className="text-xs text-ink-soft">• {ath.position}</span>
                               )}
@@ -731,6 +740,11 @@ export function RosterManager() {
                               >
                                 {SOURCE_LABELS[ath.registrationSource]}
                               </span>
+                              {ath.eligibilityNote && (
+                                <span className="inline-flex items-center rounded-full border border-border bg-surface px-2 py-0.5 text-[10px] font-semibold text-ink-muted">
+                                  {ath.eligibilityNote}
+                                </span>
+                              )}
                               {isSuspended && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
                                   <ShieldAlert className="h-3 w-3" />

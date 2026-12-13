@@ -1,10 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import {
+  BookOpen,
   CalendarDays,
   Check,
   Cloud,
   CloudOff,
   Download,
+  FileSpreadsheet,
   Layers,
   LogOut,
   Minus,
@@ -21,16 +23,18 @@ import { FilterChipRail, type FilterChipOption } from '../../components/ui/Filte
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { BOLETIM_16_CHAMPIONSHIP_ID } from '../../data/boletim16'
 import { buildTeamMap } from '../../utils/tournamentEngine'
 import { ChampionshipBuilderModal } from './ChampionshipBuilderModal'
 import { MatchScheduleManager } from './MatchScheduleManager'
+import { RegulationEditor } from './RegulationEditor'
 import { RosterManager } from './RosterManager'
 
 interface AdminPanelViewProps {
   onOpenScoresheet: (matchId: string) => void
 }
 
-type AdminTab = 'overview' | 'rosters' | 'matches'
+type AdminTab = 'overview' | 'rosters' | 'matches' | 'regulation'
 
 function formatSyncTimestamp(iso: string | null): string {
   if (!iso) return 'Ainda não sincronizado nesta sessão'
@@ -55,6 +59,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
     addGroupToChampionship,
     addTeamToGroup,
     syncActiveToFirestore,
+    mergeOfficialDataIntoActive,
     resetDemoData,
     notify,
   } = useChampionship()
@@ -67,6 +72,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
 
   // Firestore & Reset UI states
   const [isSyncing, setIsSyncing] = useState(false)
+  const [isMergingOfficial, setIsMergingOfficial] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
 
   // Add new group inline form
@@ -93,6 +99,15 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
       await syncActiveToFirestore()
     } finally {
       setIsSyncing(false)
+    }
+  }
+
+  const handleMergeOfficial = async () => {
+    setIsMergingOfficial(true)
+    try {
+      await mergeOfficialDataIntoActive()
+    } finally {
+      setIsMergingOfficial(false)
     }
   }
 
@@ -177,8 +192,19 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
         count: matches.length,
         icon: <CalendarDays className="h-3.5 w-3.5 shrink-0" />,
       },
+      {
+        value: 'regulation',
+        label: 'Regulamento',
+        count: championship.regulation?.articles.length ?? 0,
+        icon: <BookOpen className="h-3.5 w-3.5 shrink-0" />,
+      },
     ],
-    [championship.groups.length, athletes.length, matches.length],
+    [
+      championship.groups.length,
+      athletes.length,
+      matches.length,
+      championship.regulation?.articles.length,
+    ],
   )
 
   return (
@@ -390,6 +416,23 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                   <RefreshCw className={`h-4 w-4 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
                   <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar com Firestore'}</span>
                 </button>
+
+                {championship.id === BOLETIM_16_CHAMPIONSHIP_ID && (
+                  <button
+                    type="button"
+                    onClick={handleMergeOfficial}
+                    disabled={isMergingOfficial}
+                    title="Mescla os elencos completos dos 8 PDFs, regulamento e cruzamento oficial sem duplicar atletas ou apagar cartões/gols."
+                    className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-gold-500/60 bg-gold-100 px-4 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 disabled:opacity-60 sm:w-auto cursor-pointer"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                    <span>
+                      {isMergingOfficial
+                        ? 'Mesclando elencos...'
+                        : 'Mesclar elencos & regulamento (PDFs)'}
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -703,6 +746,9 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
 
       {/* Tab 3: Jogos & Mata-Mata */}
       {activeTab === 'matches' && <MatchScheduleManager onOpenScoresheet={onOpenScoresheet} />}
+
+      {/* Tab 4: Regulamento */}
+      {activeTab === 'regulation' && <RegulationEditor key={championship.id} />}
 
       {/* New Championship Builder Modal */}
       <ChampionshipBuilderModal open={builderOpen} onClose={() => setBuilderOpen(false)} />

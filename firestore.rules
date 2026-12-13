@@ -24,6 +24,7 @@ rules_version = '2';
 //   - groups: list (required, <= 32 GroupConfig items)
 //   - standingsMode: string (required, enum: 'official_bulletin' | 'computed')
 //   - officialStandings: map | null (optional, <= 32 group entries)
+//   - regulation: map | null (optional, ChampionshipRegulation: title 1..160, approvedDate <= 40, updatedLabel <= 40, summary <= 1500, articles <= 40 RegulationArticle, notices <= 30 strings <= 600, disciplineSummary <= 1000)
 //   - baselineOwnGoals: int (required, 0..500)
 //   - createdAt: string (required, ISO-8601 timestamp string, immutable)
 //   - updatedAt: string (required, ISO-8601 timestamp string)
@@ -51,7 +52,11 @@ rules_version = '2';
 //   - role: string (required, enum: 'athlete' | 'staff')
 //   - shirtNumber: int | null (optional, 0..999)
 //   - position: string | null (optional, <= 60 chars)
-//   - registrationSource: string (required, enum: 'boletim_16' | 'pre_tournament' | 'mid_tournament' | 'match_scoresheet')
+//   - birthYear: int | null (optional, 1940..2025)
+//   - documentNote: string | null (optional, <= 160 chars)
+//   - eligibilityNote: string | null (optional, <= 100 chars)
+//   - staffTitle: string | null (optional, <= 60 chars)
+//   - registrationSource: string (required, enum: 'boletim_16' | 'official_roster' | 'pre_tournament' | 'mid_tournament' | 'match_scoresheet')
 //   - registeredAt: string (required, ISO-8601 timestamp string, immutable)
 //   - baselineGoals: int (required, 0..200)
 //   - baselineYellowCards: list (required, <= 50 BaselineCardEntry items)
@@ -79,7 +84,7 @@ rules_version = '2';
 //   - scheduledDate: string | null (required key, YYYY-MM-DD if non-null)
 //   - scheduledTime: string | null (required key, HH:MM if non-null)
 //   - venue: string (required, 1..140 chars)
-//   - status: string (required, enum: 'scheduled' | 'live' | 'finished')
+//   - status: string (required, enum: 'scheduled' | 'live' | 'finished' | 'postponed')
 //   - events: list (required, <= 200 MatchEvent items)
 //   - notes: string | null (optional, <= 1000 chars)
 //   - updatedAt: string (required, ISO-8601 timestamp string)
@@ -223,6 +228,38 @@ service cloud.firestore {
         isIntInRange(group.eliminatedCount, 0, 64);
     }
 
+    function isValidRegulationArticle(art) {
+      return art is map &&
+        hasRequiredFields(art, ['number', 'body']) &&
+        hasOnlyAllowedFields(art, ['number', 'title', 'body']) &&
+        isNonEmptyString(art.number, 1, 40) &&
+        isOptionalNullableString(art, 'title', 0, 160) &&
+        isNonEmptyString(art.body, 1, 2500);
+    }
+
+    function isValidChampionshipRegulation(reg) {
+      return reg is map &&
+        hasRequiredFields(reg, ['title', 'articles', 'notices']) &&
+        hasOnlyAllowedFields(reg, [
+          'title',
+          'approvedDate',
+          'updatedLabel',
+          'summary',
+          'articles',
+          'notices',
+          'disciplineSummary'
+        ]) &&
+        isNonEmptyString(reg.title, 1, 160) &&
+        isOptionalNullableString(reg, 'approvedDate', 0, 40) &&
+        isOptionalNullableString(reg, 'updatedLabel', 0, 40) &&
+        isOptionalNullableString(reg, 'summary', 0, 1500) &&
+        reg.articles is list && reg.articles.size() <= 40 &&
+        (reg.articles.size() == 0 || isValidRegulationArticle(reg.articles[0])) &&
+        reg.notices is list && reg.notices.size() <= 30 &&
+        (reg.notices.size() == 0 || isNonEmptyString(reg.notices[0], 1, 600)) &&
+        isOptionalNullableString(reg, 'disciplineSummary', 0, 1000);
+    }
+
     function isValidChampionship(data, championshipId) {
       return hasRequiredFields(data, [
           'id',
@@ -259,6 +296,7 @@ service cloud.firestore {
           'groups',
           'standingsMode',
           'officialStandings',
+          'regulation',
           'baselineOwnGoals',
           'createdAt',
           'updatedAt'
@@ -283,6 +321,9 @@ service cloud.firestore {
         (!('officialStandings' in data) ||
           data.officialStandings == null ||
           (data.officialStandings is map && data.officialStandings.size() <= 32)) &&
+        (!('regulation' in data) ||
+          data.regulation == null ||
+          isValidChampionshipRegulation(data.regulation)) &&
         isIntInRange(data.baselineOwnGoals, 0, 500) &&
         isValidIsoTimestamp(data.createdAt) &&
         isValidIsoTimestamp(data.updatedAt);
@@ -364,6 +405,10 @@ service cloud.firestore {
           'role',
           'shirtNumber',
           'position',
+          'birthYear',
+          'documentNote',
+          'eligibilityNote',
+          'staffTitle',
           'registrationSource',
           'registeredAt',
           'baselineGoals',
@@ -380,7 +425,11 @@ service cloud.firestore {
         data.role in ['athlete', 'staff'] &&
         isOptionalNullableInt(data, 'shirtNumber', 0, 999) &&
         isOptionalNullableString(data, 'position', 0, 60) &&
-        data.registrationSource in ['boletim_16', 'pre_tournament', 'mid_tournament', 'match_scoresheet'] &&
+        isOptionalNullableInt(data, 'birthYear', 1940, 2025) &&
+        isOptionalNullableString(data, 'documentNote', 0, 160) &&
+        isOptionalNullableString(data, 'eligibilityNote', 0, 100) &&
+        isOptionalNullableString(data, 'staffTitle', 0, 60) &&
+        data.registrationSource in ['boletim_16', 'official_roster', 'pre_tournament', 'mid_tournament', 'match_scoresheet'] &&
         isValidIsoTimestamp(data.registeredAt) &&
         isIntInRange(data.baselineGoals, 0, 200) &&
         data.baselineYellowCards is list && data.baselineYellowCards.size() <= 50 &&
@@ -467,7 +516,7 @@ service cloud.firestore {
         (data.scheduledDate == null || isValidIsoDate(data.scheduledDate)) &&
         (data.scheduledTime == null || isValidTimeString(data.scheduledTime)) &&
         isNonEmptyString(data.venue, 1, 140) &&
-        data.status in ['scheduled', 'live', 'finished'] &&
+        data.status in ['scheduled', 'live', 'finished', 'postponed'] &&
         (data.status != 'finished' || (data.homeScore is int && data.awayScore is int)) &&
         data.events is list && data.events.size() <= 200 &&
         (data.events.size() == 0 || isValidMatchEvent(data.events[0])) &&

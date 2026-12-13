@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { BOLETIM_16_CHAMPIONSHIP_ID } from '../data/boletim16'
+import { BOLETIM_16_CHAMPIONSHIP_ID, createBoletim16Dataset } from '../data/boletim16'
+import { OFFICIAL_ROSTERS_2026 } from '../data/officialRosters2026'
 import { configuredFirebaseProjectId, isFirebaseConfigured } from '../services/firebase'
 import {
   loadLocalDatasets,
@@ -26,6 +27,7 @@ import { useAuth } from './AuthContext'
 import type {
   Athlete,
   ChampionshipDataset,
+  ChampionshipRegulation,
   CreateAthleteInput,
   CreateChampionshipInput,
   FirebaseConnectionInfo,
@@ -34,7 +36,9 @@ import type {
   MatchStage,
   SaveScoresheetPayload,
   Team,
+  UpdateMatchInput,
 } from '../types/domain'
+import { mergeOfficialIguapeUpdates } from '../utils/rosterMerge'
 import {
   computeGroupStandings,
   makeShortName,
@@ -92,10 +96,18 @@ interface ChampionshipContextValue {
 
   // Matches & Digital Scoresheet
   createMatch: (input: CreateMatchInput) => Match
+  updateMatch: (championshipId: string, matchId: string, patch: UpdateMatchInput) => void
   saveScoresheet: (championshipId: string, matchId: string, payload: SaveScoresheetPayload) => void
 
-  // Sync & Reset
+  // Regulation
+  updateChampionshipRegulation: (
+    championshipId: string,
+    regulation: ChampionshipRegulation,
+  ) => void
+
+  // Sync, Official Merge & Reset
   syncActiveToFirestore: () => Promise<void>
+  mergeOfficialDataIntoActive: () => Promise<void>
   resetDemoData: () => void
 }
 
@@ -505,7 +517,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             homeTeamId: null,
             awayTeamId: null,
             homePlaceholder: 'Vencedor QF1',
-            awayPlaceholder: 'Vencedor QF2',
+            awayPlaceholder: 'Vencedor QF3',
             homeScore: null,
             awayScore: null,
             scheduledDate: null,
@@ -523,7 +535,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             bracketSlot: 'SF2',
             homeTeamId: null,
             awayTeamId: null,
-            homePlaceholder: 'Vencedor QF3',
+            homePlaceholder: 'Vencedor QF2',
             awayPlaceholder: 'Vencedor QF4',
             homeScore: null,
             awayScore: null,
@@ -782,6 +794,114 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     [isAdmin, mutateDataset, notify],
   )
 
+  const updateMatch = useCallback(
+    (championshipId: string, matchId: string, patch: UpdateMatchInput) => {
+      const now = new Date().toISOString()
+      let matchesToPersist: Match[] = []
+
+      mutateDataset(championshipId, (ds) => {
+        const updatedMatches = ds.matches.map((m) => {
+          if (m.id !== matchId) return m
+          const nextStatus = patch.status ?? m.status
+          const nextHomeScore =
+            patch.homeScore !== undefined ? patch.homeScore : m.homeScore
+          const nextAwayScore =
+            patch.awayScore !== undefined ? patch.awayScore : m.awayScore
+
+          // Firestore rules require integer scores when status === 'finished'
+          const safeHomeScore =
+            nextStatus === 'finished' && nextHomeScore === null ? 0 : nextHomeScore
+          const safeAwayScore =
+            nextStatus === 'finished' && nextAwayScore === null ? 0 : nextAwayScore
+
+          return {
+            ...m,
+            roundLabel:
+              patch.roundLabel !== undefined
+                ? patch.roundLabel.trim() || m.roundLabel
+                : m.roundLabel,
+            scheduledDate:
+              patch.scheduledDate !== undefined ? patch.scheduledDate || null : m.scheduledDate,
+            scheduledTime:
+              patch.scheduledTime !== undefined ? patch.scheduledTime || null : m.scheduledTime,
+            venue:
+              patch.venue !== undefined ? patch.venue.trim() || m.venue : m.venue,
+            status: nextStatus,
+            homeScore: safeHomeScore,
+            awayScore: safeAwayScore,
+            homePenalties:
+              patch.homePenalties !== undefined ? patch.homePenalties : m.homePenalties,
+            awayPenalties:
+              patch.awayPenalties !== undefined ? patch.awayPenalties : m.awayPenalties,
+            notes:
+              patch.notes !== undefined
+                ? patch.notes.trim() || undefined
+                : m.notes,
+            updatedAt: now,
+          }
+        })
+
+        const propagated = propagateKnockoutBracket(updatedMatches)
+        matchesToPersist = propagated.filter((m) => {
+          if (m.id === matchId) return true
+          const prev = ds.matches.find((old) => old.id === m.id)
+          return Boolean(
+            prev && (prev.homeTeamId !== m.homeTeamId || prev.awayTeamId !== m.awayTeamId),
+          )
+        })
+
+        return {
+          ...ds,
+          matches: propagated,
+        }
+      })
+
+      if (isFirebaseConfigured && isAdmin && matchesToPersist.length > 0) {
+        void upsertMatchesBatchFirestore(matchesToPersist).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Erro ao atualizar partida no Firestore.'
+          notify(msg, 'error')
+        })
+      }
+
+      notify(
+        patch.status === 'postponed'
+          ? 'Partida marcada como adiada.'
+          : 'Dados da partida atualizados.',
+      )
+    },
+    [isAdmin, mutateDataset, notify],
+  )
+
+  const updateChampionshipRegulation = useCallback(
+    (championshipId: string, regulation: ChampionshipRegulation) => {
+      const now = new Date().toISOString()
+      let updatedChamp: ChampionshipDataset['championship'] | null = null
+
+      mutateDataset(championshipId, (ds) => {
+        updatedChamp = {
+          ...ds.championship,
+          regulation,
+          updatedAt: now,
+        }
+        return {
+          ...ds,
+          championship: updatedChamp,
+        }
+      })
+
+      if (isFirebaseConfigured && isAdmin && updatedChamp) {
+        void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
+          const msg =
+            err instanceof Error ? err.message : 'Erro ao salvar regulamento no Firestore.'
+          notify(msg, 'error')
+        })
+      }
+
+      notify('Regulamento do campeonato salvo com sucesso.')
+    },
+    [isAdmin, mutateDataset, notify],
+  )
+
   const saveScoresheet = useCallback(
     (championshipId: string, matchId: string, payload: SaveScoresheetPayload) => {
       const now = new Date().toISOString()
@@ -828,7 +948,9 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       notify(
         payload.status === 'finished'
           ? 'Súmula encerrada. Placar, artilharia e chaveamento atualizados.'
-          : 'Súmula salva em andamento.',
+          : payload.status === 'postponed'
+            ? 'Partida salva como adiada.'
+            : 'Súmula salva em andamento.',
       )
     },
     [isAdmin, mutateDataset, notify],
@@ -864,6 +986,46 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     }
   }, [activeDataset, isAdmin, notify])
 
+  const mergeOfficialDataIntoActive = useCallback(async () => {
+    if (activeDataset.championship.id !== BOLETIM_16_CHAMPIONSHIP_ID) {
+      notify(
+        'A mesclagem dos elencos oficiais dos PDFs aplica-se ao Campeonato Iguapense 2026.',
+        'info',
+      )
+      return
+    }
+
+    const officialSeed = createBoletim16Dataset()
+    const merged = mergeOfficialIguapeUpdates(activeDataset, officialSeed, OFFICIAL_ROSTERS_2026)
+
+    setDatasets((prev) =>
+      prev.map((ds) =>
+        ds.championship.id === activeDataset.championship.id ? merged.dataset : ds,
+      ),
+    )
+
+    if (isFirebaseConfigured && isAdmin) {
+      try {
+        await syncDatasetToFirestore(merged.dataset)
+        setConnection((prev) => ({
+          ...prev,
+          mode: 'firestore',
+          lastSyncAt: new Date().toISOString(),
+          lastError: null,
+        }))
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Erro ao gravar mesclagem no Firestore.'
+        setConnection((prev) => ({ ...prev, lastError: msg }))
+        notify(msg, 'error')
+        return
+      }
+    }
+
+    notify(
+      `Elencos e regulamento mesclados sem duplicar: ${merged.mergedAthletes} atualizado(s), ${merged.addedAthletes} novo(s) inscrito(s) e ${merged.updatedMatches + merged.addedMatches} jogo(s) atualizado(s).`,
+    )
+  }, [activeDataset, isAdmin, notify])
+
   const resetDemoData = useCallback(() => {
     const fresh = resetLocalToBoletim16()
     setDatasets(fresh)
@@ -890,8 +1052,11 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       updateAthlete,
       removeAthlete,
       createMatch,
+      updateMatch,
       saveScoresheet,
+      updateChampionshipRegulation,
       syncActiveToFirestore,
+      mergeOfficialDataIntoActive,
       resetDemoData,
     }),
     [
@@ -911,8 +1076,11 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       updateAthlete,
       removeAthlete,
       createMatch,
+      updateMatch,
       saveScoresheet,
+      updateChampionshipRegulation,
       syncActiveToFirestore,
+      mergeOfficialDataIntoActive,
       resetDemoData,
     ],
   )

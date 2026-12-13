@@ -28,6 +28,7 @@ import {
   getMatchWinnerTeamId,
 } from '../../utils/tournamentEngine'
 import { MatchesAndBracketView } from './MatchesAndBracketView'
+import { RegulationView } from './RegulationView'
 import { ScorersAndDisciplineView } from './ScorersAndDisciplineView'
 import { StandingsView } from './StandingsView'
 import { TeamRosterModal } from './TeamRosterModal'
@@ -38,7 +39,7 @@ export interface PublicPortalViewProps {
   onNavigateAdmin: () => void
 }
 
-type PortalTab = 'overview' | 'standings' | 'matches' | 'stats'
+type PortalTab = 'overview' | 'standings' | 'matches' | 'stats' | 'regulation'
 
 function formatPersonName(name: string): string {
   const lowerWords = new Set(['da', 'de', 'do', 'das', 'dos', 'e'])
@@ -278,8 +279,9 @@ export function PublicPortalView({
   const tabs: Array<{ id: PortalTab; label: string }> = [
     { id: 'overview', label: 'Visão Geral' },
     { id: 'standings', label: 'Classificação' },
-    { id: 'matches', label: 'Jogos & Mata-Mata' },
-    { id: 'stats', label: 'Artilharia & Disciplina' },
+    { id: 'matches', label: 'Jogos & Chaves' },
+    { id: 'stats', label: 'Artilharia & Cartões' },
+    { id: 'regulation', label: 'Regulamento' },
   ]
 
   return (
@@ -517,7 +519,7 @@ export function PublicPortalView({
 
         <div
           role="tablist"
-          className="hidden grid-cols-4 gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:grid"
+          className="hidden grid-cols-5 gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:grid"
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id
@@ -788,6 +790,10 @@ export function PublicPortalView({
 
       {activeTab === 'stats' && (
         <ScorersAndDisciplineView onSelectTeam={setSelectedTeam} />
+      )}
+
+      {activeTab === 'regulation' && (
+        <RegulationView onNavigateAdmin={onNavigateAdmin} />
       )}
 
       {/* TEAM ROSTER MODAL */}

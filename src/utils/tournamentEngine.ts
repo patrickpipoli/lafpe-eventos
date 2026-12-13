@@ -318,7 +318,10 @@ export function getMatchWinnerTeamId(match: Match): string | null {
 }
 
 /**
- * Advances knockout winners automatically (QF1/QF2 -> SF1, QF3/QF4 -> SF2, SF1/SF2 -> F1)
+ * Advances knockout winners automatically following official Artigo 8º crossing:
+ * QF1 (Jogo 37) × QF3 (Jogo 39) -> SF1 (Jogo 41)
+ * QF2 (Jogo 38) × QF4 (Jogo 40) -> SF2 (Jogo 42)
+ * SF1 × SF2 -> F1 (Jogo 49)
  */
 export function propagateKnockoutBracket(matches: Match[]): Match[] {
   const bySlot = new Map<string, Match>()
@@ -344,8 +347,8 @@ export function propagateKnockoutBracket(matches: Match[]): Match[] {
   }
 
   linkSlot('QF1', 'SF1', 'home')
-  linkSlot('QF2', 'SF1', 'away')
-  linkSlot('QF3', 'SF2', 'home')
+  linkSlot('QF3', 'SF1', 'away')
+  linkSlot('QF2', 'SF2', 'home')
   linkSlot('QF4', 'SF2', 'away')
   linkSlot('SF1', 'F1', 'home')
   linkSlot('SF2', 'F1', 'away')

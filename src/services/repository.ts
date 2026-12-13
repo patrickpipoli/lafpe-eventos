@@ -9,7 +9,8 @@ import {
   type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore'
-import { createBoletim16Dataset } from '../data/boletim16'
+import { BOLETIM_16_CHAMPIONSHIP_ID, createBoletim16Dataset } from '../data/boletim16'
+import { OFFICIAL_ROSTERS_2026 } from '../data/officialRosters2026'
 import type {
   Athlete,
   Championship,
@@ -17,6 +18,7 @@ import type {
   Match,
   Team,
 } from '../types/domain'
+import { mergeOfficialIguapeUpdates } from '../utils/rosterMerge'
 import { getFirebaseServices, isFirebaseConfigured } from './firebase'
 
 const LOCAL_STORAGE_KEY = 'lafpe_platform_datasets_v1'
@@ -68,7 +70,38 @@ function sanitizeMatchForFirestore(match: Match): DocumentData {
 function sanitizeAthleteForFirestore(athlete: Athlete): DocumentData {
   const cleaned = stripUndefinedDeep({
     ...athlete,
-    position: athlete.position?.trim() ? athlete.position : undefined,
+    position: athlete.position?.trim() ? athlete.position.trim() : undefined,
+    documentNote: athlete.documentNote?.trim() ? athlete.documentNote.trim() : undefined,
+    eligibilityNote: athlete.eligibilityNote?.trim() ? athlete.eligibilityNote.trim() : undefined,
+    staffTitle: athlete.staffTitle?.trim() ? athlete.staffTitle.trim() : undefined,
+  })
+  return cleaned as unknown as DocumentData
+}
+
+function sanitizeChampionshipForFirestore(championship: Championship): DocumentData {
+  const regulation = championship.regulation
+    ? {
+        ...championship.regulation,
+        title: championship.regulation.title.trim(),
+        approvedDate: championship.regulation.approvedDate?.trim() || undefined,
+        updatedLabel: championship.regulation.updatedLabel?.trim() || undefined,
+        summary: championship.regulation.summary?.trim() || undefined,
+        disciplineSummary: championship.regulation.disciplineSummary?.trim() || undefined,
+        articles: championship.regulation.articles.map((art) => ({
+          number: art.number.trim(),
+          title: art.title?.trim() || undefined,
+          body: art.body.trim(),
+        })),
+        notices: championship.regulation.notices
+          .map((n) => n.trim())
+          .filter((n) => n.length > 0),
+      }
+    : undefined
+
+  const cleaned = stripUndefinedDeep({
+    ...championship,
+    bulletinLabel: championship.bulletinLabel?.trim() || undefined,
+    regulation,
   })
   return cleaned as unknown as DocumentData
 }
@@ -87,7 +120,32 @@ export function loadLocalDatasets(): ChampionshipDataset[] {
       saveLocalDatasets(initial)
       return initial
     }
-    return parsed
+
+    // Non-destructive auto-migration: enrich cached Iguape 2026 dataset with
+    // official PDF rosters, regulation, official SF crossing, and missing dates
+    // without overwriting any user-edited scores, cards, or mid-tournament athletes.
+    let didMigrate = false
+    const officialSeed = createBoletim16Dataset()
+    const migrated = parsed.map((ds) => {
+      if (ds.championship.id !== BOLETIM_16_CHAMPIONSHIP_ID) return ds
+      const res = mergeOfficialIguapeUpdates(ds, officialSeed, OFFICIAL_ROSTERS_2026)
+      if (
+        res.mergedAthletes > 0 ||
+        res.addedAthletes > 0 ||
+        res.updatedMatches > 0 ||
+        res.addedMatches > 0 ||
+        !ds.championship.regulation
+      ) {
+        didMigrate = true
+        return res.dataset
+      }
+      return ds
+    })
+
+    if (didMigrate) {
+      saveLocalDatasets(migrated)
+    }
+    return migrated
   } catch {
     return [createBoletim16Dataset()]
   }
@@ -306,7 +364,7 @@ export async function syncDatasetToFirestore(
   const ops: Array<{ ref: ReturnType<typeof doc>; data: DocumentData }> = [
     {
       ref: doc(db, 'championships', champId),
-      data: stripUndefinedDeep(dataset.championship) as unknown as DocumentData,
+      data: sanitizeChampionshipForFirestore(dataset.championship),
     },
     ...dataset.teams.map((t) => ({
       ref: doc(db, 'championships', champId, 'teams', t.id),
@@ -344,7 +402,7 @@ export async function upsertChampionshipFirestore(championship: Championship): P
   if (!isFirebaseConfigured || !db) return
   await setDoc(
     doc(db, 'championships', championship.id),
-    stripUndefinedDeep(championship) as unknown as DocumentData,
+    sanitizeChampionshipForFirestore(championship),
     { merge: true },
   )
 }

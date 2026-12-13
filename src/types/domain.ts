@@ -7,12 +7,13 @@ export type MatchStage =
   | 'final'
   | 'third_place'
 
-export type MatchStatus = 'scheduled' | 'live' | 'finished'
+export type MatchStatus = 'scheduled' | 'live' | 'finished' | 'postponed'
 
 export type MemberRole = 'athlete' | 'staff'
 
 export type RegistrationSource =
   | 'boletim_16'
+  | 'official_roster'
   | 'pre_tournament'
   | 'mid_tournament'
   | 'match_scoresheet'
@@ -50,6 +51,22 @@ export interface ChampionshipRules {
   qualifiersPerGroupDefault: number
 }
 
+export interface RegulationArticle {
+  number: string
+  title?: string
+  body: string
+}
+
+export interface ChampionshipRegulation {
+  title: string
+  approvedDate?: string
+  updatedLabel?: string
+  summary?: string
+  articles: RegulationArticle[]
+  notices: string[]
+  disciplineSummary?: string
+}
+
 export interface Championship {
   id: string
   name: string
@@ -67,6 +84,7 @@ export interface Championship {
   groups: GroupConfig[]
   standingsMode: 'official_bulletin' | 'computed'
   officialStandings?: Record<string, OfficialStandingRow[]>
+  regulation?: ChampionshipRegulation
   baselineOwnGoals: number
   createdAt: string
   updatedAt: string
@@ -107,6 +125,10 @@ export interface Athlete {
   role: MemberRole
   shirtNumber?: number
   position?: string
+  birthYear?: number
+  documentNote?: string
+  eligibilityNote?: string
+  staffTitle?: string
   registrationSource: RegistrationSource
   registeredAt: string
   baselineGoals: number
@@ -218,6 +240,19 @@ export interface SaveScoresheetPayload {
   awayPenalties?: number | null
   status: MatchStatus
   events: MatchEvent[]
+  notes?: string
+}
+
+export interface UpdateMatchInput {
+  roundLabel?: string
+  scheduledDate?: string | null
+  scheduledTime?: string | null
+  venue?: string
+  status?: MatchStatus
+  homeScore?: number | null
+  awayScore?: number | null
+  homePenalties?: number | null
+  awayPenalties?: number | null
   notes?: string
 }
 

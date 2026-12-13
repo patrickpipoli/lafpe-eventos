@@ -267,11 +267,13 @@ export function MatchesAndBracketView({
               </span>
             )}
             <span className="truncate">
-              {isThirdPlace
-                ? STAGE_TITLES.third_place
-                : match.scheduledDate
-                  ? `${formatMatchDayLabel(match.scheduledDate)}${match.scheduledTime ? ` · ${match.scheduledTime}` : ''}`
-                  : match.roundLabel}
+              {match.status === 'postponed'
+                ? 'Adiado · Nova data'
+                : isThirdPlace
+                  ? STAGE_TITLES.third_place
+                  : match.scheduledDate
+                    ? `${formatMatchDayLabel(match.scheduledDate)}${match.scheduledTime ? ` · ${match.scheduledTime}` : ''}`
+                    : match.roundLabel}
             </span>
           </span>
 
@@ -371,7 +373,7 @@ export function MatchesAndBracketView({
                   Chaveamento do Mata-Mata
                 </h2>
                 <p className="text-xs text-pitch-100/80">
-                  Vencedores avançam automaticamente ao encerrar cada súmula.
+                  Cruzamento oficial (Art. 8º): QF1 × QF3 → SF1 • QF2 × QF4 → SF2. Vencedores avançam ao encerrar cada súmula.
                 </p>
               </div>
             </div>

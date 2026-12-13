@@ -99,10 +99,12 @@ export function ScoresheetHubView({
 
     let live = 0
     let scheduled = 0
+    let postponed = 0
     let finished = 0
     for (const m of activeDataset.matches) {
       if (m.status === 'live') live += 1
       else if (m.status === 'scheduled') scheduled += 1
+      else if (m.status === 'postponed') postponed += 1
       else finished += 1
     }
 
@@ -110,7 +112,7 @@ export function ScoresheetHubView({
       quarterFinalMatches: qf,
       otherKnockoutMatches: otherKo,
       groupStageMatches: grp,
-      counts: { live, scheduled, finished },
+      counts: { live, scheduled, postponed, finished },
     }
   }, [activeDataset.matches])
 
@@ -145,16 +147,19 @@ export function ScoresheetHubView({
   const statusCounts = useMemo(() => {
     let live = 0
     let scheduled = 0
+    let postponed = 0
     let finished = 0
     for (const m of baseListMatches) {
       if (m.status === 'live') live += 1
       else if (m.status === 'scheduled') scheduled += 1
+      else if (m.status === 'postponed') postponed += 1
       else finished += 1
     }
     return {
       all: baseListMatches.length,
       live,
       scheduled,
+      postponed,
       finished,
     }
   }, [baseListMatches])
@@ -164,6 +169,7 @@ export function ScoresheetHubView({
       { value: 'all', label: 'Todos', count: statusCounts.all },
       { value: 'live', label: 'Em andamento', count: statusCounts.live },
       { value: 'scheduled', label: 'Agendados', count: statusCounts.scheduled },
+      { value: 'postponed', label: 'Adiados', count: statusCounts.postponed },
       { value: 'finished', label: 'Encerrados', count: statusCounts.finished },
     ],
     [statusCounts],

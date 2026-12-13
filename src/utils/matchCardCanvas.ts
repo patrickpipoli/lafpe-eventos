@@ -110,7 +110,9 @@ export function buildMatchShareText(
     `🔥 ${matchupLine}`,
   ]
 
-  if (match.scheduledDate || match.scheduledTime) {
+  if (match.status === 'postponed') {
+    parts.push('⚠️ PARTIDA ADIADA — nova data a definir')
+  } else if (match.scheduledDate || match.scheduledTime) {
     const dayStr = match.scheduledDate ? formatShortBrDate(match.scheduledDate) : 'Data a definir'
     const timeStr = match.scheduledTime ? ` às ${match.scheduledTime}` : ''
     parts.push(`📅 ${dayStr}${timeStr}`)
@@ -271,7 +273,9 @@ export async function renderMatchCardPng({
       ? 'RESULTADO OFICIAL'
       : match.status === 'live'
         ? 'EM ANDAMENTO AGORA'
-        : 'CONFRONTO CONFIRMADO'
+        : match.status === 'postponed'
+          ? 'PARTIDA ADIADA'
+          : 'CONFRONTO CONFIRMADO'
   ctx.fillText(statusHeadline, W / 2, subTitleY)
 
   // 4. Main Matchup Card Area
@@ -411,10 +415,18 @@ export async function renderMatchCardPng({
     return weekday.toUpperCase()
   }
 
-  const dateDisplay = match.scheduledDate
-    ? `${formatFullWeekday(match.scheduledDate)}  •  ${formatShortBrDate(match.scheduledDate)}`
-    : 'DATA A DEFINIR'
-  const timeDisplay = match.scheduledTime ? `${match.scheduledTime}` : 'HORÁRIO A DEFINIR'
+  const dateDisplay =
+    match.status === 'postponed'
+      ? 'JOGO ADIADO'
+      : match.scheduledDate
+        ? `${formatFullWeekday(match.scheduledDate)}  •  ${formatShortBrDate(match.scheduledDate)}`
+        : 'DATA A DEFINIR'
+  const timeDisplay =
+    match.status === 'postponed'
+      ? 'NOVA DATA A DEFINIR'
+      : match.scheduledTime
+        ? `${match.scheduledTime}`
+        : 'HORÁRIO A DEFINIR'
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'

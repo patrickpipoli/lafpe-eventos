@@ -11,8 +11,9 @@ import { FilterChipRail, type FilterChipOption } from '../../components/ui/Filte
 import { MatchFixtureCard } from '../../components/ui/MatchFixtureCard'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
-import type { MatchStage, MatchStatus } from '../../types/domain'
+import type { Match, MatchStage, MatchStatus } from '../../types/domain'
 import { buildTeamMap, computeGroupStandings } from '../../utils/tournamentEngine'
+import { MatchEditModal } from './MatchEditModal'
 
 interface MatchScheduleManagerProps {
   onOpenScoresheet: (matchId: string) => void
@@ -36,6 +37,7 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
   // Filters
   const [stageFilter, setStageFilter] = useState<StageFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [editingMatch, setEditingMatch] = useState<Match | null>(null)
 
   // Knockout generator state
   const [knockoutVenue, setKnockoutVenue] = useState('Estádio Mangueirão')
@@ -137,16 +139,19 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
   const statusFilterOptions = useMemo<Array<FilterChipOption<StatusFilter>>>(() => {
     let scheduled = 0
     let live = 0
+    let postponed = 0
     let finished = 0
     for (const m of stageScopedMatches) {
       if (m.status === 'scheduled') scheduled += 1
       else if (m.status === 'live') live += 1
+      else if (m.status === 'postponed') postponed += 1
       else if (m.status === 'finished') finished += 1
     }
     return [
       { value: 'all', label: 'Todas as situações', count: stageScopedMatches.length },
       { value: 'scheduled', label: 'Agendados', count: scheduled },
       { value: 'live', label: 'Em andamento', count: live },
+      { value: 'postponed', label: 'Adiados', count: postponed },
       { value: 'finished', label: 'Encerrados', count: finished },
     ]
   }, [stageScopedMatches])
@@ -549,11 +554,22 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
                 groupLabel={match.groupId ? groupNameMap.get(match.groupId) : null}
                 variant="compact"
                 onOpenScoresheet={onOpenScoresheet}
+                onEditMatch={setEditingMatch}
               />
             ))}
           </div>
         )}
       </section>
+
+      {editingMatch && (
+        <MatchEditModal
+          key={editingMatch.id}
+          match={editingMatch}
+          homeTeam={editingMatch.homeTeamId ? teamMap.get(editingMatch.homeTeamId) : null}
+          awayTeam={editingMatch.awayTeamId ? teamMap.get(editingMatch.awayTeamId) : null}
+          onClose={() => setEditingMatch(null)}
+        />
+      )}
     </div>
   )
 }

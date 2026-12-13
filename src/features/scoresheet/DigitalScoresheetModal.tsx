@@ -48,8 +48,8 @@ const KNOCKOUT_STAGES = new Set<Match['stage']>([
 ])
 
 const BRACKET_DEPENDENCIES: Record<string, [string, string]> = {
-  SF1: ['QF1', 'QF2'],
-  SF2: ['QF3', 'QF4'],
+  SF1: ['QF1', 'QF3'],
+  SF2: ['QF2', 'QF4'],
   F1: ['SF1', 'SF2'],
 }
 
@@ -835,7 +835,8 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
 
   const statusOptions: Array<{ value: MatchStatus; label: string }> = [
     { value: 'scheduled', label: 'Agendado' },
-    { value: 'live', label: 'Em andamento' },
+    { value: 'live', label: 'Ao vivo' },
+    { value: 'postponed', label: 'Adiado' },
     { value: 'finished', label: 'Encerrado' },
   ]
 
@@ -920,7 +921,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
               <div
                 role="group"
                 aria-label="Status da partida"
-                className="inline-grid w-full max-w-md grid-cols-3 rounded-xl border border-white/10 bg-pitch-900/90 p-1"
+                className="inline-grid w-full max-w-lg grid-cols-2 gap-1 rounded-xl border border-white/10 bg-pitch-900/90 p-1 sm:grid-cols-4"
               >
                 {statusOptions.map((opt) => {
                   const active = status === opt.value
@@ -933,9 +934,11 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
                         active
                           ? opt.value === 'live'
                             ? 'bg-red-card text-white shadow-xs'
-                            : opt.value === 'finished'
-                              ? 'bg-qual-600 text-white shadow-xs'
-                              : 'bg-gold-500 text-pitch-950 shadow-xs'
+                            : opt.value === 'postponed'
+                              ? 'bg-orange-500 text-white shadow-xs'
+                              : opt.value === 'finished'
+                                ? 'bg-qual-600 text-white shadow-xs'
+                                : 'bg-gold-500 text-pitch-950 shadow-xs'
                           : 'text-white/70 hover:text-white'
                       }`}
                     >
@@ -1359,12 +1362,12 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
 
             <button
               type="button"
-              onClick={() => handleSave('live')}
+              onClick={() => handleSave(status === 'postponed' ? 'postponed' : 'live')}
               className="ui-press inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500 bg-gold-100 px-3 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 sm:px-4 sm:text-sm cursor-pointer"
-              title="Publica o placar e os lances ao vivo no portal sem encerrar o jogo"
+              title="Salva a situação atual da partida sem encerrar"
             >
               <Save className="h-4 w-4 shrink-0" />
-              <span>Salvar ao vivo</span>
+              <span>{status === 'postponed' ? 'Salvar adiado' : 'Salvar ao vivo'}</span>
             </button>
 
             <button
