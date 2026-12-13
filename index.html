@@ -36,6 +36,9 @@
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
           var isDark = saved === 'dark' || (saved !== 'light' && prefersDark)
           if (isDark) document.documentElement.classList.add('dark')
+          if (window.navigator && window.navigator.standalone === true) {
+            document.documentElement.classList.add('ios-standalone')
+          }
           var meta = document.querySelector('meta[name="theme-color"]')
           if (meta) meta.setAttribute('content', isDark ? '#14161B' : '#FFFFFF')
         } catch (e) {}
@@ -48,7 +51,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-surface text-ink antialiased selection:bg-gold-100 selection:text-ink">
+  <body class="bg-card text-ink antialiased selection:bg-gold-100 selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

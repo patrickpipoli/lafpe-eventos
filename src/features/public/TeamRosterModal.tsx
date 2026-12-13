@@ -241,7 +241,7 @@ export function TeamRosterModal({
       aria-labelledby="team-roster-modal-title"
     >
       <div
-        className="ui-enter flex max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[85vh] sm:rounded-2xl"
+        className="ui-enter flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[85vh] sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}

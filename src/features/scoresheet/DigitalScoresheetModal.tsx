@@ -849,7 +849,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
       onClick={onClose}
     >
       <div
-        className="ui-enter flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-surface shadow-2xl sm:h-[92vh] sm:rounded-2xl sm:border sm:border-border"
+        className="ui-enter flex h-full w-full max-w-6xl flex-col overflow-hidden bg-surface shadow-2xl sm:h-[92vh] sm:rounded-2xl sm:border sm:border-border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* COMPACT PINNED TOP BAR — Safe-area padded for iPhone Notch/Dynamic Island in Standalone PWA */}

@@ -126,7 +126,7 @@ export function MatchEditModal({
       onClick={onClose}
     >
       <div
-        className="ui-enter flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[92dvh] sm:rounded-2xl"
+        className="ui-enter flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[92vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

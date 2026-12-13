@@ -74,7 +74,7 @@ function LafpeShell() {
   const authLabel = !connection.configured ? 'Local' : isAdmin ? 'Admin' : 'Entrar'
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-surface text-ink">
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-surface text-ink">
       {/* Top Bar — Safe-area padded for iOS Standalone PWA Notch/Dynamic Island, permanently anchored flex child */}
       <header className="z-30 shrink-0 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">

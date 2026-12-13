@@ -71,16 +71,34 @@
   html,
   body,
   #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
     height: 100%;
     height: 100dvh;
     overflow: hidden;
     overscroll-behavior: none;
   }
 
+  /* Fix iOS WebKit Standalone PWA bug where 100dvh subtracts ~80px at the bottom when viewport-fit=cover is active */
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html,
+    body,
+    #root {
+      height: 100vh;
+    }
+  }
+
+  html.ios-standalone,
+  html.ios-standalone body,
+  html.ios-standalone #root {
+    height: 100vh;
+  }
+
   html {
     font-family: var(--font-body);
     color: var(--color-ink);
-    background-color: var(--color-surface);
+    background-color: var(--color-card);
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
   }

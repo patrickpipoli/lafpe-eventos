@@ -387,7 +387,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
         if (e.target === e.currentTarget) handleClose()
       }}
     >
-      <div className="ui-enter flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[94dvh] sm:rounded-2xl">
+      <div className="ui-enter flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[94vh] sm:rounded-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-border bg-pitch-900 px-5 py-4 text-white">
           <div className="flex items-center gap-3">
