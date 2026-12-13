@@ -19,6 +19,7 @@ import {
   subscribeToFirestoreDatasets,
   syncDatasetToFirestore,
   upsertAthleteFirestore,
+  upsertAthletesBatchFirestore,
   upsertChampionshipFirestore,
   upsertMatchesBatchFirestore,
   upsertMatchFirestore,
@@ -128,6 +129,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [firestoreEmpty, setFirestoreEmpty] = useState(false)
   const autoSeededRef = useRef(false)
+  const autoHealedStatsRef = useRef(false)
   const [connectionState, setConnection] = useState<Omit<FirebaseConnectionInfo, 'authStatus'>>({
     configured: isFirebaseConfigured,
     projectId: configuredFirebaseProjectId,
@@ -180,6 +182,19 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
               const localMatch = prev.find((p) => p.championship.id === r.championship.id)
               if (r.teams.length === 0 && localMatch && localMatch.teams.length > 0) {
                 return localMatch
+              }
+              // Self-heal missing Boletim 16 baseline stats in memory if cloud athletes have 0 goals
+              if (
+                r.championship.id === BOLETIM_16_CHAMPIONSHIP_ID &&
+                r.athletes.length > 0 &&
+                r.athletes.every((a) => a.baselineGoals === 0)
+              ) {
+                const healed = mergeOfficialIguapeUpdates(
+                  r,
+                  createBoletim16Dataset(),
+                  OFFICIAL_ROSTERS_2026,
+                )
+                return healed.dataset
               }
               return r
             }),
@@ -243,6 +258,51 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         setConnection((prev) => ({ ...prev, lastError: msg }))
       })
   }, [activeDataset, firestoreEmpty, isAdmin, notify])
+
+  // One-time cloud stats self-heal: if Firestore Iguape 2026 athletes were uploaded
+  // without Boletim 16 baseline goals/cards/suspensions, persist the restored athletes
+  // cleanly without touching any match edits or duplicating any document IDs.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isAdmin || firestoreEmpty || autoHealedStatsRef.current) return
+    const iguape = datasets.find((d) => d.championship.id === BOLETIM_16_CHAMPIONSHIP_ID)
+    if (!iguape || iguape.athletes.length === 0) return
+
+    const officialSeed = createBoletim16Dataset()
+    const hasAllBaseline =
+      iguape.athletes.length >= officialSeed.athletes.length &&
+      iguape.athletes.some((a) => a.baselineGoals > 0) &&
+      iguape.athletes.some((a) => a.suspensions.some((s) => s.active))
+
+    // Even if in-memory read-heal already restored them, check if any athlete is missing
+    // from cloud by persisting only when `autoHealedStatsRef` hasn't verified yet
+    // and we detect `ath-off-*` IDs carrying restored Boletim 16 goals (signature of prior empty-baseline upload).
+    const needsCloudAthleteRepair =
+      !hasAllBaseline ||
+      iguape.athletes.some(
+        (a) => a.id.startsWith('ath-off-') && (a.baselineGoals > 0 || a.baselineYellowCards.length > 0),
+      )
+
+    if (!needsCloudAthleteRepair) return
+
+    autoHealedStatsRef.current = true
+    const healed = mergeOfficialIguapeUpdates(iguape, officialSeed, OFFICIAL_ROSTERS_2026)
+    const athletesToWrite = healed.dataset.athletes.filter(
+      (a) =>
+        a.baselineGoals > 0 ||
+        a.baselineYellowCards.length > 0 ||
+        a.baselineRedCards.length > 0 ||
+        a.suspensions.length > 0 ||
+        !a.id.startsWith('ath-off-'),
+    )
+
+    void upsertAthletesBatchFirestore(athletesToWrite)
+      .then(() => {
+        notify('Artilharia, cartões e suspensões do Boletim 16 restaurados na nuvem.', 'success')
+      })
+      .catch(() => {
+        autoHealedStatsRef.current = false
+      })
+  }, [datasets, firestoreEmpty, isAdmin, notify])
 
   const mutateDataset = useCallback(
     (championshipId: string, updater: (ds: ChampionshipDataset) => ChampionshipDataset) => {

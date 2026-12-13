@@ -511,6 +511,34 @@ export async function upsertAthleteFirestore(athlete: Athlete): Promise<void> {
   )
 }
 
+export async function upsertAthletesBatchFirestore(athletes: Athlete[]): Promise<void> {
+  const { db } = getFirebaseServices()
+  if (!isFirebaseConfigured || !db || athletes.length === 0) return
+
+  const CHUNK_SIZE = 8
+  const CONCURRENCY = 4
+  const chunks: Athlete[][] = []
+  for (let i = 0; i < athletes.length; i += CHUNK_SIZE) {
+    chunks.push(athletes.slice(i, i + CHUNK_SIZE))
+  }
+
+  for (let i = 0; i < chunks.length; i += CONCURRENCY) {
+    await Promise.all(
+      chunks.slice(i, i + CONCURRENCY).map(async (chunk) => {
+        const batch = writeBatch(db)
+        for (const a of chunk) {
+          batch.set(
+            doc(db, 'championships', a.championshipId, 'athletes', a.id),
+            sanitizeAthleteForFirestore(a),
+            { merge: true },
+          )
+        }
+        await batch.commit()
+      }),
+    )
+  }
+}
+
 export async function removeAthleteFirestore(championshipId: string, athleteId: string): Promise<void> {
   const { db } = getFirebaseServices()
   if (!isFirebaseConfigured || !db) return

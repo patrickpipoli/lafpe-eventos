@@ -273,6 +273,51 @@ export function mergeOfficialIguapeUpdates(
     officialSeed.championship.createdAt,
   )
 
+  // Also restore missing Boletim 16 baseline stats (goals, yellow/red cards, suspensions)
+  // and missing eliminated-team athletes without creating duplicate documents.
+  const finalAthletes = rosterResult.athletes.map((a) => ({ ...a }))
+  let restoredStatsCount = 0
+  let restoredMissingSeedAthletes = 0
+
+  for (const seedAth of officialSeed.athletes) {
+    const matchIdx = finalAthletes.findIndex(
+      (ath) =>
+        ath.teamId === seedAth.teamId &&
+        ath.role === seedAth.role &&
+        isSamePersonName(ath.name, seedAth.name),
+    )
+
+    if (matchIdx !== -1) {
+      const target = finalAthletes[matchIdx]
+      let dirty = false
+      const next = { ...target }
+
+      if (next.baselineGoals === 0 && seedAth.baselineGoals > 0) {
+        next.baselineGoals = seedAth.baselineGoals
+        dirty = true
+      }
+      if (next.baselineYellowCards.length === 0 && seedAth.baselineYellowCards.length > 0) {
+        next.baselineYellowCards = seedAth.baselineYellowCards.map((c) => ({ ...c }))
+        dirty = true
+      }
+      if (next.baselineRedCards.length === 0 && seedAth.baselineRedCards.length > 0) {
+        next.baselineRedCards = seedAth.baselineRedCards.map((c) => ({ ...c }))
+        dirty = true
+      }
+      if (next.suspensions.length === 0 && seedAth.suspensions.length > 0) {
+        next.suspensions = seedAth.suspensions.map((s) => ({ ...s }))
+        dirty = true
+      }
+      if (dirty) {
+        finalAthletes[matchIdx] = next
+        restoredStatsCount += 1
+      }
+    } else {
+      finalAthletes.push({ ...seedAth, championshipId: current.championship.id })
+      restoredMissingSeedAthletes += 1
+    }
+  }
+
   // Merge matches conservatively: never overwrite user-recorded scores, events, or custom status
   const currentMatchById = new Map(current.matches.map((m) => [m.id, m]))
   const nextMatches = current.matches.map((m) => ({ ...m }))
@@ -368,12 +413,15 @@ export function mergeOfficialIguapeUpdates(
     }
   }
 
+  const totalMergedAthletes = rosterResult.mergedCount + restoredStatsCount
+  const totalAddedAthletes = rosterResult.addedCount + restoredMissingSeedAthletes
+
   const nextChamp = {
     ...current.championship,
     regulation: current.championship.regulation ?? officialSeed.championship.regulation,
     updatedAt:
-      rosterResult.mergedCount > 0 ||
-      rosterResult.addedCount > 0 ||
+      totalMergedAthletes > 0 ||
+      totalAddedAthletes > 0 ||
       updatedMatches > 0 ||
       addedMatches > 0 ||
       !current.championship.regulation
@@ -385,11 +433,11 @@ export function mergeOfficialIguapeUpdates(
     dataset: {
       ...current,
       championship: nextChamp,
-      athletes: rosterResult.athletes,
+      athletes: finalAthletes,
       matches: nextMatches,
     },
-    mergedAthletes: rosterResult.mergedCount,
-    addedAthletes: rosterResult.addedCount,
+    mergedAthletes: totalMergedAthletes,
+    addedAthletes: totalAddedAthletes,
     updatedMatches,
     addedMatches,
   }
