@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ChevronDown,
   ClipboardCheck,
@@ -47,6 +47,12 @@ function LafpeShell() {
   const [section, setSection] = useState<AppSection>(getInitialSection)
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null)
   const [shareMatchId, setShareMatchId] = useState<string | null>(null)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+
+  const handleSelectSection = (next: AppSection) => {
+    setSection(next)
+    scrollContainerRef.current?.scrollTo({ top: 0 })
+  }
 
   const navItems: Array<{
     id: AppSection
@@ -68,16 +74,16 @@ function LafpeShell() {
   const authLabel = !connection.configured ? 'Local' : isAdmin ? 'Admin' : 'Entrar'
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-ink">
-      {/* Top Bar — 2 balanced rows on narrow mobile (360–430px), 1 crisp row on md+ */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-md">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-surface text-ink">
+      {/* Top Bar — Safe-area padded for iOS Standalone PWA Notch/Dynamic Island, permanently anchored flex child */}
+      <header className="z-30 shrink-0 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           {/* Primary row */}
-          <div className="flex items-center justify-between gap-3 py-2.5">
+          <div className="flex min-h-[52px] items-center justify-between gap-2.5 py-2">
             {/* Official LAFPE Transparent Logo Lockup */}
             <button
               type="button"
-              onClick={() => setSection('public')}
+              onClick={() => handleSelectSection('public')}
               className="ui-press flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
             >
               <img
@@ -112,7 +118,7 @@ function LafpeShell() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setSection(item.id)}
+                    onClick={() => handleSelectSection(item.id)}
                     className={`ui-press inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold cursor-pointer ${
                       active
                         ? 'bg-pitch-950 text-white shadow-xs dark:bg-gold-500 dark:text-pitch-950'
@@ -183,7 +189,7 @@ function LafpeShell() {
               {/* Auth / Mode Pill (visible on both mobile & desktop) */}
               <button
                 type="button"
-                onClick={() => setSection('admin')}
+                onClick={() => handleSelectSection('admin')}
                 className={`ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold cursor-pointer md:h-10 ${authButtonClass}`}
                 title={
                   !connection.configured
@@ -247,84 +253,90 @@ function LafpeShell() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-12">
-        <InstallPwaBanner
-          canInstall={pwa.canInstall}
-          dismissed={pwa.dismissed}
-          platform={pwa.platform}
-          hasNativePrompt={pwa.hasNativePrompt}
-          guideOpen={pwa.guideOpen}
-          onCloseGuide={() => pwa.setGuideOpen(false)}
-          onInstall={() => void pwa.triggerInstall()}
-          onDismiss={pwa.dismissBanner}
-        />
-
-        {section === 'public' && (
-          <PublicPortalView
-            onOpenScoresheet={(matchId) => setActiveMatchId(matchId)}
-            onShareMatch={(matchId) => setShareMatchId(matchId)}
-            onNavigateAdmin={() => setSection('admin')}
+      {/* Dedicated Inner Scroll Viewport — prevents iOS WebKit fixed/sticky detachment bugs */}
+      <div
+        ref={scrollContainerRef}
+        className="scroll-thin flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]"
+      >
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-6 sm:px-6 sm:pt-6 md:pb-12">
+          <InstallPwaBanner
+            canInstall={pwa.canInstall}
+            dismissed={pwa.dismissed}
+            platform={pwa.platform}
+            hasNativePrompt={pwa.hasNativePrompt}
+            guideOpen={pwa.guideOpen}
+            onCloseGuide={() => pwa.setGuideOpen(false)}
+            onInstall={() => void pwa.triggerInstall()}
+            onDismiss={pwa.dismissBanner}
           />
-        )}
-        {section === 'scoresheet' && (
-          <AdminLoginGate context="scoresheet" onBackToPublic={() => setSection('public')}>
-            <ScoresheetHubView
+
+          {section === 'public' && (
+            <PublicPortalView
               onOpenScoresheet={(matchId) => setActiveMatchId(matchId)}
               onShareMatch={(matchId) => setShareMatchId(matchId)}
+              onNavigateAdmin={() => handleSelectSection('admin')}
             />
-          </AdminLoginGate>
-        )}
-        {section === 'admin' && (
-          <AdminLoginGate context="admin" onBackToPublic={() => setSection('public')}>
-            <AdminPanelView onOpenScoresheet={(matchId) => setActiveMatchId(matchId)} />
-          </AdminLoginGate>
-        )}
-      </main>
+          )}
+          {section === 'scoresheet' && (
+            <AdminLoginGate context="scoresheet" onBackToPublic={() => handleSelectSection('public')}>
+              <ScoresheetHubView
+                onOpenScoresheet={(matchId) => setActiveMatchId(matchId)}
+                onShareMatch={(matchId) => setShareMatchId(matchId)}
+              />
+            </AdminLoginGate>
+          )}
+          {section === 'admin' && (
+            <AdminLoginGate context="admin" onBackToPublic={() => handleSelectSection('public')}>
+              <AdminPanelView onOpenScoresheet={(matchId) => setActiveMatchId(matchId)} />
+            </AdminLoginGate>
+          )}
+        </main>
 
-      <footer className="hidden border-t border-border bg-card py-5 md:block">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-ink-muted">
-          <p>
-            <strong className="font-semibold text-ink">LAFPE – Eventos Esportivos</strong> •{' '}
-            <a
-              href="https://lafpe.online"
-              className="font-semibold text-ink underline-offset-2 hover:text-gold-800 hover:underline"
-            >
-              lafpe.online
-            </a>{' '}
-            • <span>{activeDataset.championship.instagramHandle}</span> •{' '}
-            <span className="tabular-nums">{activeDataset.championship.contactPhone}</span>
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            {pwa.canInstall && (
-              <button
-                type="button"
-                onClick={() => void pwa.triggerInstall()}
-                className="ui-press inline-flex items-center gap-1.5 rounded-lg border border-gold-500/50 bg-gold-100 px-2.5 py-1 text-xs font-bold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Instalar app
-              </button>
-            )}
+        <footer className="hidden shrink-0 border-t border-border bg-card py-5 md:block">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-ink-muted">
             <p>
-              Desenvolvido por{' '}
+              <strong className="font-semibold text-ink">LAFPE – Eventos Esportivos</strong> •{' '}
               <a
-                href="https://somosdigitallab.site"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-gold-800 underline-offset-2 hover:underline"
+                href="https://lafpe.online"
+                className="font-semibold text-ink underline-offset-2 hover:text-gold-800 hover:underline"
               >
-                Digital Lab
+                lafpe.online
               </a>{' '}
-              • Banco principal: Firebase Firestore
+              • <span>{activeDataset.championship.instagramHandle}</span> •{' '}
+              <span className="tabular-nums">{activeDataset.championship.contactPhone}</span>
             </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {pwa.canInstall && (
+                <button
+                  type="button"
+                  onClick={() => void pwa.triggerInstall()}
+                  className="ui-press inline-flex items-center gap-1.5 rounded-lg border border-gold-500/50 bg-gold-100 px-2.5 py-1 text-xs font-bold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Instalar app
+                </button>
+              )}
+              <p>
+                Desenvolvido por{' '}
+                <a
+                  href="https://somosdigitallab.site"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-gold-800 underline-offset-2 hover:underline"
+                >
+                  Digital Lab
+                </a>{' '}
+                • Banco principal: Firebase Firestore
+              </p>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
 
-      {/* Mobile bottom navigation bar with safe-area padding */}
+      {/* Mobile bottom navigation bar — true flex bottom child (impossible to float in mid-screen on iOS PWA) */}
       <nav
         aria-label="Navegação móvel"
-        className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 shadow-[0_-6px_20px_-14px_rgba(4,35,25,0.25)] backdrop-blur-md md:hidden"
+        className="z-30 shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-14px_rgba(4,35,25,0.25)] md:hidden"
       >
         <div className="grid grid-cols-3">
           {navItems.map((item) => {
@@ -334,8 +346,8 @@ function LafpeShell() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSection(item.id)}
-                className={`ui-press relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
+                onClick={() => handleSelectSection(item.id)}
+                className={`ui-press relative flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
                   active ? 'text-ink dark:text-gold-400' : 'text-ink-muted'
                 }`}
               >

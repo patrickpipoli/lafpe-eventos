@@ -68,21 +68,35 @@
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
   html {
     font-family: var(--font-body);
     color: var(--color-ink);
     background-color: var(--color-surface);
     -webkit-tap-highlight-color: transparent;
-    overflow-x: clip;
-  }
-
-  body {
-    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     letter-spacing: -0.025em;
+  }
+
+  /* Prevent iOS Safari / Standalone PWA from auto-zooming & shifting fixed layers when tapping inputs/selects */
+  @media (max-width: 767px) and (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 }
 

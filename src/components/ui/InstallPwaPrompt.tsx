@@ -66,11 +66,21 @@ export function usePwaInstall() {
       setGuideOpen(false)
     }
 
+    const mql = window.matchMedia('(display-mode: standalone)')
+    const handleDisplayMode = () => {
+      if (isRunningStandalone()) {
+        setInstalled(true)
+        setGuideOpen(false)
+      }
+    }
+
     window.addEventListener('beforeinstallprompt', handleBeforeInstall)
     window.addEventListener('appinstalled', handleInstalled)
+    mql.addEventListener('change', handleDisplayMode)
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
       window.removeEventListener('appinstalled', handleInstalled)
+      mql.removeEventListener('change', handleDisplayMode)
     }
   }, [])
 

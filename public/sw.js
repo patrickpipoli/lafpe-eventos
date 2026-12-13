@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lafpe-pwa-v4'
+const CACHE_NAME = 'lafpe-pwa-v5'
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -40,21 +40,33 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/__')) return
 
-  // Network-first for HTML navigations so Vercel updates arrive immediately
-  if (request.mode === 'navigate') {
+  // Network-first for HTML, JS, and CSS so installed iOS/Android PWAs always get
+  // the newest deployment on the very first open, falling back to cache only offline.
+  const isCodeOrDoc =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.webmanifest')
+
+  if (isCodeOrDoc) {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy))
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone()
+            const cacheKey = request.mode === 'navigate' ? '/index.html' : request
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy))
+          }
           return response
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(() =>
+          caches.match(request).then((hit) => hit || caches.match('/index.html')),
+        ),
     )
     return
   }
 
-  // Stale-while-revalidate for local static assets (JS, CSS, icons, logos)
+  // Stale-while-revalidate for static images/icons
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

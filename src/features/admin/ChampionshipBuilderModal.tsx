@@ -379,7 +379,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/60 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="builder-modal-title"
@@ -387,7 +387,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
         if (e.target === e.currentTarget) handleClose()
       }}
     >
-      <div className="ui-enter flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl">
+      <div className="ui-enter flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[94dvh] sm:rounded-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-border bg-pitch-900 px-5 py-4 text-white">
           <div className="flex items-center gap-3">
@@ -801,7 +801,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
           </div>
 
           {/* Footer */}
-          <div className="flex flex-col gap-3 border-t border-border bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-t border-border bg-card px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:py-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted tabular-nums">
               <span className="rounded-md bg-subtle px-2.5 py-1 font-semibold text-ink">
                 {groups.length} grupo{groups.length !== 1 ? 's' : ''}

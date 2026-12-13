@@ -148,11 +148,11 @@ export function ShareMatchCardModal({ matchId, onClose }: ShareMatchCardModalPro
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-card-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/80 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/80 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="ui-enter flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:rounded-2xl"
+        className="ui-enter flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:max-h-[94vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

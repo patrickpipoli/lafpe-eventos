@@ -234,14 +234,14 @@ export function TeamRosterModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/60 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="team-roster-modal-title"
     >
       <div
-        className="ui-enter flex w-full max-w-2xl flex-col rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl max-h-[85vh] overflow-hidden"
+        className="ui-enter flex max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[85vh] sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}
@@ -290,7 +290,7 @@ export function TeamRosterModal({
         </div>
 
         {/* Scrollable body */}
-        <div className="scroll-thin flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-5">
+        <div className="scroll-thin flex-1 space-y-5 overflow-y-auto px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           {hasBoletim16Members && (
             <div className="rounded-xl border border-pitch-600/20 bg-pitch-50 px-3.5 py-2.5 text-xs text-pitch-900">
               Elenco consolidado com ficha oficial, estatísticas do Boletim 16 e inscrições

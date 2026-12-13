@@ -649,7 +649,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
         role="dialog"
         aria-modal="true"
         aria-labelledby="scoresheet-modal-title"
-        className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
         onClick={onClose}
       >
         <div
@@ -852,8 +852,8 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
         className="ui-enter flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-surface shadow-2xl sm:h-[92vh] sm:rounded-2xl sm:border sm:border-border"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* COMPACT PINNED TOP BAR — stays slim (~54px) so mobile roster has maximum space */}
-        <header className="stadium-surface flex shrink-0 items-center justify-between gap-2 border-b border-gold-500/30 px-3.5 py-2.5 text-white sm:px-6">
+        {/* COMPACT PINNED TOP BAR — Safe-area padded for iPhone Notch/Dynamic Island in Standalone PWA */}
+        <header className="stadium-surface flex shrink-0 items-center justify-between gap-2 border-b border-gold-500/30 px-3.5 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 text-white sm:px-6 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             {match.bracketSlot && (
               <span className="shrink-0 rounded-md bg-gold-500 px-2 py-0.5 font-score text-xs font-extrabold tracking-wider text-pitch-950">
