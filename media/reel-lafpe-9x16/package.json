@@ -1,0 +1,26 @@
+{
+  "name": "lafpe-reel-9x16",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion 9:16 vertical motion graphics reel for LAFPE Eventos Esportivos (@lafpeeventos) by Digital Lab",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts LafpeReel9x16 renders/lafpe-reel-9x16-preview.mp4 --codec=h264 --crf=18",
+    "render:still-c1": "remotion still src/index.ts LafpeReel9x16 renders/still-c1.png --frame=60",
+    "render:still-c2": "remotion still src/index.ts LafpeReel9x16 renders/still-c2.png --frame=210",
+    "render:still-c3": "remotion still src/index.ts LafpeReel9x16 renders/still-c3.png --frame=450",
+    "render:still-c4": "remotion still src/index.ts LafpeReel9x16 renders/still-c4.png --frame=690",
+    "render:still-c5": "remotion still src/index.ts LafpeReel9x16 renders/still-c5.png --frame=885",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}
