@@ -50,18 +50,28 @@ function stripUndefinedDeep<T>(value: T): T {
   return value
 }
 
+function normalizeTimeForFirestore(time: string | null | undefined): string | null {
+  if (!time) return null
+  const clean = time.trim().slice(0, 5)
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(clean) ? clean : null
+}
+
 function sanitizeMatchForFirestore(match: Match): DocumentData {
   const cleaned = stripUndefinedDeep({
     ...match,
-    groupId: match.groupId?.trim() ? match.groupId : undefined,
-    bracketSlot: match.bracketSlot || undefined,
-    homePlaceholder: match.homePlaceholder?.trim() ? match.homePlaceholder : undefined,
-    awayPlaceholder: match.awayPlaceholder?.trim() ? match.awayPlaceholder : undefined,
-    notes: match.notes?.trim() ? match.notes : undefined,
+    groupId: match.groupId?.trim() ? match.groupId : null,
+    bracketSlot: match.bracketSlot || null,
+    homePlaceholder: match.homePlaceholder?.trim() ? match.homePlaceholder : null,
+    awayPlaceholder: match.awayPlaceholder?.trim() ? match.awayPlaceholder : null,
+    homePenalties: match.homePenalties ?? null,
+    awayPenalties: match.awayPenalties ?? null,
+    scheduledDate: match.scheduledDate?.trim() ? match.scheduledDate.trim().slice(0, 10) : null,
+    scheduledTime: normalizeTimeForFirestore(match.scheduledTime),
+    notes: match.notes?.trim() ? match.notes.trim() : null,
     events: match.events.map((ev) => ({
       ...ev,
-      athleteId: ev.athleteId?.trim() ? ev.athleteId : undefined,
-      notes: ev.notes?.trim() ? ev.notes : undefined,
+      athleteId: ev.athleteId?.trim() ? ev.athleteId : null,
+      notes: ev.notes?.trim() ? ev.notes.trim() : null,
     })),
   })
   return cleaned as unknown as DocumentData

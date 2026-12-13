@@ -121,6 +121,7 @@ function makeId(prefix: string): string {
 export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const { user, isAdmin } = useAuth()
   const [datasets, setDatasets] = useState<ChampionshipDataset[]>(() => loadLocalDatasets())
+  const datasetsRef = useRef<ChampionshipDataset[]>(datasets)
   const [activeChampionshipId, setActiveChampionshipId] = useState<string>(
     () => loadLocalDatasets()[0]?.championship.id ?? BOLETIM_16_CHAMPIONSHIP_ID,
   )
@@ -159,8 +160,9 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
-  // Persist locally whenever datasets change
+  // Keep ref in sync and persist locally whenever datasets change
   useEffect(() => {
+    datasetsRef.current = datasets
     saveLocalDatasets(datasets)
   }, [datasets])
 
@@ -235,9 +237,11 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
   const mutateDataset = useCallback(
     (championshipId: string, updater: (ds: ChampionshipDataset) => ChampionshipDataset) => {
-      setDatasets((prev) =>
-        prev.map((ds) => (ds.championship.id === championshipId ? updater(ds) : ds)),
+      const next = datasetsRef.current.map((ds) =>
+        ds.championship.id === championshipId ? updater(ds) : ds,
       )
+      datasetsRef.current = next
+      setDatasets(next)
     },
     [],
   )
@@ -381,28 +385,34 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       groupId: string,
       patch: Partial<Pick<GroupConfig, 'name' | 'qualifiersCount' | 'eliminatedCount'>>,
     ) => {
-      let updatedChamp: ChampionshipDataset['championship'] | null = null
-      mutateDataset(championshipId, (ds) => {
-        const groups = ds.championship.groups.map((g) => {
-          if (g.id !== groupId) return g
-          const qualifiersCount = patch.qualifiersCount ?? g.qualifiersCount
-          const eliminatedCount =
-            patch.eliminatedCount ?? Math.max(0, g.teamIds.length - qualifiersCount)
-          return {
-            ...g,
-            name: patch.name ?? g.name,
-            qualifiersCount,
-            eliminatedCount,
-          }
-        })
-        updatedChamp = { ...ds.championship, groups, updatedAt: new Date().toISOString() }
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      if (!current) return
+      const groups = current.championship.groups.map((g) => {
+        if (g.id !== groupId) return g
+        const qualifiersCount = patch.qualifiersCount ?? g.qualifiersCount
+        const eliminatedCount =
+          patch.eliminatedCount ?? Math.max(0, g.teamIds.length - qualifiersCount)
         return {
-          ...ds,
-          championship: updatedChamp,
+          ...g,
+          name: patch.name ?? g.name,
+          qualifiersCount,
+          eliminatedCount,
         }
       })
-      if (isFirebaseConfigured && isAdmin && updatedChamp) {
-        void upsertChampionshipFirestore(updatedChamp).catch(() => {})
+      const updatedChamp: ChampionshipDataset['championship'] = {
+        ...current.championship,
+        groups,
+        updatedAt: new Date().toISOString(),
+      }
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        championship: updatedChamp,
+      }))
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Erro ao atualizar grupo no Firestore.'
+          notify(msg, 'error')
+        })
       }
       notify('Configuração do grupo atualizada.')
     },
@@ -413,29 +423,31 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     (championshipId: string, name: string, qualifiersCount: number) => {
       const clean = name.trim()
       if (!clean) return
-      let updatedChamp: ChampionshipDataset['championship'] | null = null
-      mutateDataset(championshipId, (ds) => {
-        updatedChamp = {
-          ...ds.championship,
-          groups: [
-            ...ds.championship.groups,
-            {
-              id: makeId('grp'),
-              name: clean,
-              teamIds: [],
-              qualifiersCount: Math.max(1, qualifiersCount),
-              eliminatedCount: 0,
-            },
-          ],
-          updatedAt: new Date().toISOString(),
-        }
-        return {
-          ...ds,
-          championship: updatedChamp,
-        }
-      })
-      if (isFirebaseConfigured && isAdmin && updatedChamp) {
-        void upsertChampionshipFirestore(updatedChamp).catch(() => {})
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      if (!current) return
+      const updatedChamp: ChampionshipDataset['championship'] = {
+        ...current.championship,
+        groups: [
+          ...current.championship.groups,
+          {
+            id: makeId('grp'),
+            name: clean,
+            teamIds: [],
+            qualifiersCount: Math.max(1, qualifiersCount),
+            eliminatedCount: 0,
+          },
+        ],
+        updatedAt: new Date().toISOString(),
+      }
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        championship: updatedChamp,
+      }))
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Erro ao criar grupo no Firestore.'
+          notify(msg, 'error')
+        })
       }
       notify(`Grupo "${clean}" adicionado ao campeonato.`)
     },
@@ -445,7 +457,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const addTeamToGroup = useCallback(
     (championshipId: string, groupId: string, teamName: string, shortName?: string): Team => {
       const cleanName = teamName.trim().toUpperCase()
-      const existingCount = activeDataset.teams.length
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      const existingCount = current?.teams.length ?? activeDataset.teams.length
       const [primaryColor, accentColor] =
         TEAM_COLOR_PALETTE[existingCount % TEAM_COLOR_PALETTE.length]
 
@@ -459,27 +472,27 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         accentColor,
       }
 
-      let updatedChamp: ChampionshipDataset['championship'] | null = null
-      mutateDataset(championshipId, (ds) => {
-        updatedChamp = {
-          ...ds.championship,
-          groups: ds.championship.groups.map((g) => {
-            if (g.id !== groupId) return g
-            const nextIds = [...g.teamIds, newTeam.id]
-            return {
-              ...g,
-              teamIds: nextIds,
-              eliminatedCount: Math.max(0, nextIds.length - g.qualifiersCount),
-            }
-          }),
-          updatedAt: new Date().toISOString(),
-        }
-        return {
-          ...ds,
-          teams: [...ds.teams, newTeam],
-          championship: updatedChamp,
-        }
-      })
+      const updatedChamp: ChampionshipDataset['championship'] | null = current
+        ? {
+            ...current.championship,
+            groups: current.championship.groups.map((g) => {
+              if (g.id !== groupId) return g
+              const nextIds = [...g.teamIds, newTeam.id]
+              return {
+                ...g,
+                teamIds: nextIds,
+                eliminatedCount: Math.max(0, nextIds.length - g.qualifiersCount),
+              }
+            }),
+            updatedAt: new Date().toISOString(),
+          }
+        : null
+
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        teams: [...ds.teams, newTeam],
+        championship: updatedChamp ?? ds.championship,
+      }))
 
       if (isFirebaseConfigured && isAdmin) {
         void upsertTeamFirestore(newTeam).catch(() => {})
@@ -687,14 +700,13 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         })
       }
 
-      let updatedChamp: ChampionshipDataset['championship'] | null = null
+      const updatedChamp: ChampionshipDataset['championship'] = {
+        ...ds.championship,
+        status: 'knockout',
+        updatedAt: now,
+      }
       mutateDataset(championshipId, (curr) => {
         const keepGroupMatches = curr.matches.filter((m) => m.stage === 'group_stage')
-        updatedChamp = {
-          ...curr.championship,
-          status: 'knockout',
-          updatedAt: now,
-        }
         return {
           ...curr,
           championship: updatedChamp,
@@ -703,7 +715,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       })
 
       if (isFirebaseConfigured && isAdmin) {
-        if (updatedChamp) void upsertChampionshipFirestore(updatedChamp).catch(() => {})
+        void upsertChampionshipFirestore(updatedChamp).catch(() => {})
         void upsertMatchesBatchFirestore(newMatches).catch(() => {})
       }
 
@@ -755,21 +767,23 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       athleteId: string,
       patch: Partial<Pick<Athlete, 'name' | 'shirtNumber' | 'position' | 'role'>>,
     ) => {
-      let updated: Athlete | null = null
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      const existing = current?.athletes.find((a) => a.id === athleteId)
+      if (!existing) return
+      const updated: Athlete = {
+        ...existing,
+        ...patch,
+        name: patch.name ? patch.name.trim().toUpperCase() : existing.name,
+      }
       mutateDataset(championshipId, (ds) => ({
         ...ds,
-        athletes: ds.athletes.map((a) => {
-          if (a.id !== athleteId) return a
-          updated = {
-            ...a,
-            ...patch,
-            name: patch.name ? patch.name.trim().toUpperCase() : a.name,
-          }
-          return updated
-        }),
+        athletes: ds.athletes.map((a) => (a.id === athleteId ? updated : a)),
       }))
-      if (isFirebaseConfigured && isAdmin && updated) {
-        void upsertAthleteFirestore(updated).catch(() => {})
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertAthleteFirestore(updated).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Erro ao atualizar atleta no Firestore.'
+          notify(msg, 'error')
+        })
       }
       notify('Cadastro do atleta atualizado.')
     },
@@ -828,65 +842,70 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
   const updateMatch = useCallback(
     (championshipId: string, matchId: string, patch: UpdateMatchInput) => {
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      if (!current) return
+
       const now = new Date().toISOString()
-      let matchesToPersist: Match[] = []
+      const updatedMatches = current.matches.map((m) => {
+        if (m.id !== matchId) return m
+        const nextStatus = patch.status ?? m.status
+        const nextHomeScore =
+          patch.homeScore !== undefined ? patch.homeScore : m.homeScore
+        const nextAwayScore =
+          patch.awayScore !== undefined ? patch.awayScore : m.awayScore
 
-      mutateDataset(championshipId, (ds) => {
-        const updatedMatches = ds.matches.map((m) => {
-          if (m.id !== matchId) return m
-          const nextStatus = patch.status ?? m.status
-          const nextHomeScore =
-            patch.homeScore !== undefined ? patch.homeScore : m.homeScore
-          const nextAwayScore =
-            patch.awayScore !== undefined ? patch.awayScore : m.awayScore
+        // Firestore rules require integer scores when status === 'finished'
+        const safeHomeScore =
+          nextStatus === 'finished' && nextHomeScore === null ? 0 : nextHomeScore
+        const safeAwayScore =
+          nextStatus === 'finished' && nextAwayScore === null ? 0 : nextAwayScore
 
-          // Firestore rules require integer scores when status === 'finished'
-          const safeHomeScore =
-            nextStatus === 'finished' && nextHomeScore === null ? 0 : nextHomeScore
-          const safeAwayScore =
-            nextStatus === 'finished' && nextAwayScore === null ? 0 : nextAwayScore
-
-          return {
-            ...m,
-            roundLabel:
-              patch.roundLabel !== undefined
-                ? patch.roundLabel.trim() || m.roundLabel
-                : m.roundLabel,
-            scheduledDate:
-              patch.scheduledDate !== undefined ? patch.scheduledDate || null : m.scheduledDate,
-            scheduledTime:
-              patch.scheduledTime !== undefined ? patch.scheduledTime || null : m.scheduledTime,
-            venue:
-              patch.venue !== undefined ? patch.venue.trim() || m.venue : m.venue,
-            status: nextStatus,
-            homeScore: safeHomeScore,
-            awayScore: safeAwayScore,
-            homePenalties:
-              patch.homePenalties !== undefined ? patch.homePenalties : m.homePenalties,
-            awayPenalties:
-              patch.awayPenalties !== undefined ? patch.awayPenalties : m.awayPenalties,
-            notes:
-              patch.notes !== undefined
-                ? patch.notes.trim() || undefined
-                : m.notes,
-            updatedAt: now,
-          }
-        })
-
-        const propagated = propagateKnockoutBracket(updatedMatches)
-        matchesToPersist = propagated.filter((m) => {
-          if (m.id === matchId) return true
-          const prev = ds.matches.find((old) => old.id === m.id)
-          return Boolean(
-            prev && (prev.homeTeamId !== m.homeTeamId || prev.awayTeamId !== m.awayTeamId),
-          )
-        })
+        const normalizedTime =
+          patch.scheduledTime !== undefined
+            ? patch.scheduledTime
+              ? patch.scheduledTime.trim().slice(0, 5)
+              : null
+            : m.scheduledTime
 
         return {
-          ...ds,
-          matches: propagated,
+          ...m,
+          roundLabel:
+            patch.roundLabel !== undefined
+              ? patch.roundLabel.trim() || m.roundLabel
+              : m.roundLabel,
+          scheduledDate:
+            patch.scheduledDate !== undefined ? patch.scheduledDate || null : m.scheduledDate,
+          scheduledTime: normalizedTime,
+          venue:
+            patch.venue !== undefined ? patch.venue.trim() || m.venue : m.venue,
+          status: nextStatus,
+          homeScore: safeHomeScore,
+          awayScore: safeAwayScore,
+          homePenalties:
+            patch.homePenalties !== undefined ? patch.homePenalties : m.homePenalties,
+          awayPenalties:
+            patch.awayPenalties !== undefined ? patch.awayPenalties : m.awayPenalties,
+          notes:
+            patch.notes !== undefined
+              ? patch.notes.trim() || undefined
+              : m.notes,
+          updatedAt: now,
         }
       })
+
+      const propagated = propagateKnockoutBracket(updatedMatches)
+      const matchesToPersist = propagated.filter((m) => {
+        if (m.id === matchId) return true
+        const prev = current.matches.find((old) => old.id === m.id)
+        return Boolean(
+          prev && (prev.homeTeamId !== m.homeTeamId || prev.awayTeamId !== m.awayTeamId),
+        )
+      })
+
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        matches: propagated,
+      }))
 
       if (isFirebaseConfigured && isAdmin && matchesToPersist.length > 0) {
         void upsertMatchesBatchFirestore(matchesToPersist).catch((err: unknown) => {
@@ -906,22 +925,22 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
   const updateChampionshipRegulation = useCallback(
     (championshipId: string, regulation: ChampionshipRegulation) => {
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      if (!current) return
+
       const now = new Date().toISOString()
-      let updatedChamp: ChampionshipDataset['championship'] | null = null
+      const updatedChamp: ChampionshipDataset['championship'] = {
+        ...current.championship,
+        regulation,
+        updatedAt: now,
+      }
 
-      mutateDataset(championshipId, (ds) => {
-        updatedChamp = {
-          ...ds.championship,
-          regulation,
-          updatedAt: now,
-        }
-        return {
-          ...ds,
-          championship: updatedChamp,
-        }
-      })
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        championship: updatedChamp,
+      }))
 
-      if (isFirebaseConfigured && isAdmin && updatedChamp) {
+      if (isFirebaseConfigured && isAdmin) {
         void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
           const msg =
             err instanceof Error ? err.message : 'Erro ao salvar regulamento no Firestore.'
@@ -936,39 +955,38 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
   const saveScoresheet = useCallback(
     (championshipId: string, matchId: string, payload: SaveScoresheetPayload) => {
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      if (!current) return
+
       const now = new Date().toISOString()
-      let matchesToPersist: Match[] = []
-
-      mutateDataset(championshipId, (ds) => {
-        const updatedMatches = ds.matches.map((m) => {
-          if (m.id !== matchId) return m
-          return {
-            ...m,
-            homeScore: payload.homeScore,
-            awayScore: payload.awayScore,
-            homePenalties: payload.homePenalties ?? null,
-            awayPenalties: payload.awayPenalties ?? null,
-            status: payload.status,
-            events: payload.events,
-            notes: payload.notes?.trim() ? payload.notes.trim() : undefined,
-            updatedAt: now,
-          }
-        })
-
-        const propagated = propagateKnockoutBracket(updatedMatches)
-        matchesToPersist = propagated.filter((m) => {
-          if (m.id === matchId) return true
-          const prev = ds.matches.find((old) => old.id === m.id)
-          return Boolean(
-            prev && (prev.homeTeamId !== m.homeTeamId || prev.awayTeamId !== m.awayTeamId),
-          )
-        })
-
+      const updatedMatches = current.matches.map((m) => {
+        if (m.id !== matchId) return m
         return {
-          ...ds,
-          matches: propagated,
+          ...m,
+          homeScore: payload.homeScore,
+          awayScore: payload.awayScore,
+          homePenalties: payload.homePenalties ?? null,
+          awayPenalties: payload.awayPenalties ?? null,
+          status: payload.status,
+          events: payload.events,
+          notes: payload.notes?.trim() ? payload.notes.trim() : undefined,
+          updatedAt: now,
         }
       })
+
+      const propagated = propagateKnockoutBracket(updatedMatches)
+      const matchesToPersist = propagated.filter((m) => {
+        if (m.id === matchId) return true
+        const prev = current.matches.find((old) => old.id === m.id)
+        return Boolean(
+          prev && (prev.homeTeamId !== m.homeTeamId || prev.awayTeamId !== m.awayTeamId),
+        )
+      })
+
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        matches: propagated,
+      }))
 
       if (isFirebaseConfigured && isAdmin && matchesToPersist.length > 0) {
         void upsertMatchesBatchFirestore(matchesToPersist).catch((err: unknown) => {
@@ -982,7 +1000,9 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           ? 'Súmula encerrada. Placar, artilharia e chaveamento atualizados.'
           : payload.status === 'postponed'
             ? 'Partida salva como adiada.'
-            : 'Súmula salva em andamento.',
+            : payload.status === 'scheduled'
+              ? 'Partida salva como agendada.'
+              : 'Súmula salva em andamento.',
       )
     },
     [isAdmin, mutateDataset, notify],

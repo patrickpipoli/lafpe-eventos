@@ -321,7 +321,7 @@ export function MatchFixtureCard({
               className="ui-press inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
             >
               <Pencil className="h-3 w-3" />
-              <span className="hidden sm:inline">Editar</span>
+              <span>Editar</span>
             </button>
           )}
           <button
@@ -409,7 +409,7 @@ export function MatchFixtureCard({
               className="ui-press inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
             >
               <Pencil className="h-3 w-3" />
-              <span className="hidden sm:inline">Editar</span>
+              <span>Editar</span>
             </button>
           )}
           <button

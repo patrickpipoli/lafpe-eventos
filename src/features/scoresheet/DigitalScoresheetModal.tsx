@@ -1362,12 +1362,20 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
 
             <button
               type="button"
-              onClick={() => handleSave(status === 'postponed' ? 'postponed' : 'live')}
+              onClick={() =>
+                handleSave(status === 'finished' ? 'live' : status)
+              }
               className="ui-press inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500 bg-gold-100 px-3 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 sm:px-4 sm:text-sm cursor-pointer"
               title="Salva a situação atual da partida sem encerrar"
             >
               <Save className="h-4 w-4 shrink-0" />
-              <span>{status === 'postponed' ? 'Salvar adiado' : 'Salvar ao vivo'}</span>
+              <span>
+                {status === 'postponed'
+                  ? 'Salvar adiado'
+                  : status === 'scheduled'
+                    ? 'Salvar agendado'
+                    : 'Salvar ao vivo'}
+              </span>
             </button>
 
             <button

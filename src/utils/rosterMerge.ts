@@ -333,11 +333,15 @@ export function mergeOfficialIguapeUpdates(
       }
     }
 
-    // Update QF1 postponed status ONLY if still untouched ('scheduled' with no score/events)
+    // Update QF1 postponed status ONLY if literally untouched from the original Boletim 16 seed
+    // (never revert an admin's rescheduling where updatedAt, date, time, or venue was modified)
     if (
       seedMatch.id === 'qf-1-icaparano-resenha' &&
       seedMatch.status === 'postponed' &&
       target.status === 'scheduled' &&
+      target.updatedAt === officialSeed.championship.createdAt &&
+      target.scheduledDate === '2026-12-12' &&
+      target.scheduledTime === '20:00' &&
       target.homeScore === null &&
       target.awayScore === null &&
       target.events.length === 0
