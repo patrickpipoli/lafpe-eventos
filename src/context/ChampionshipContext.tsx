@@ -174,7 +174,16 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       (remote) => {
         if (remote.length > 0) {
           setFirestoreEmpty(false)
-          setDatasets(remote)
+          setDatasets((prev) =>
+            remote.map((r) => {
+              // Extra safety net: never replace a populated local dataset with a 0-team skeleton
+              const localMatch = prev.find((p) => p.championship.id === r.championship.id)
+              if (r.teams.length === 0 && localMatch && localMatch.teams.length > 0) {
+                return localMatch
+              }
+              return r
+            }),
+          )
           setActiveChampionshipId((curr) =>
             remote.some((d) => d.championship.id === curr) ? curr : remote[0].championship.id,
           )
@@ -902,13 +911,21 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         )
       })
 
-      mutateDataset(championshipId, (ds) => ({
-        ...ds,
+      const nextDataset: ChampionshipDataset = {
+        ...current,
         matches: propagated,
-      }))
+      }
+
+      mutateDataset(championshipId, () => nextDataset)
 
       if (isFirebaseConfigured && isAdmin && matchesToPersist.length > 0) {
-        void upsertMatchesBatchFirestore(matchesToPersist).catch((err: unknown) => {
+        const persistPromise = firestoreEmpty
+          ? syncDatasetToFirestore(nextDataset).then(() => {
+              setFirestoreEmpty(false)
+            })
+          : upsertMatchesBatchFirestore(matchesToPersist)
+
+        void persistPromise.catch((err: unknown) => {
           const msg = err instanceof Error ? err.message : 'Erro ao atualizar partida no Firestore.'
           notify(msg, 'error')
         })
@@ -920,7 +937,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           : 'Dados da partida atualizados.',
       )
     },
-    [isAdmin, mutateDataset, notify],
+    [firestoreEmpty, isAdmin, mutateDataset, notify],
   )
 
   const updateChampionshipRegulation = useCallback(

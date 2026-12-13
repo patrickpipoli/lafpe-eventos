@@ -23,6 +23,9 @@ import { getFirebaseServices, isFirebaseConfigured } from './firebase'
 
 const LOCAL_STORAGE_KEY = 'lafpe_platform_datasets_v1'
 
+let bulkSyncDepth = 0
+let deferredEmitCallback: (() => void) | null = null
+
 export interface SyncDatasetSummary {
   championshipId: string
   teamsCount: number
@@ -131,13 +134,37 @@ export function loadLocalDatasets(): ChampionshipDataset[] {
       return initial
     }
 
-    // Non-destructive auto-migration: enrich cached Iguape 2026 dataset with
-    // official PDF rosters, regulation, official SF crossing, and missing dates
-    // without overwriting any user-edited scores, cards, or mid-tournament athletes.
+    // Non-destructive auto-migration + self-healing:
+    // 1. If a cached Iguape 2026 dataset was ever truncated to 0 teams or 0 matches
+    //    (e.g. from an interrupted initial cloud sync), immediately restore the
+    //    official seed so the user never sees a blank screen.
+    // 2. Otherwise enrich cached Iguape 2026 with official PDF rosters, regulation,
+    //    and bracket crossing without overwriting edited scores/times/cards.
     let didMigrate = false
     const officialSeed = createBoletim16Dataset()
     const migrated = parsed.map((ds) => {
       if (ds.championship.id !== BOLETIM_16_CHAMPIONSHIP_ID) return ds
+      if (
+        !Array.isArray(ds.teams) ||
+        ds.teams.length === 0 ||
+        !Array.isArray(ds.matches) ||
+        ds.matches.length === 0 ||
+        !Array.isArray(ds.athletes) ||
+        ds.athletes.length === 0
+      ) {
+        didMigrate = true
+        return {
+          ...officialSeed,
+          teams: ds.teams?.length ? ds.teams : officialSeed.teams,
+          athletes: ds.athletes?.length ? ds.athletes : officialSeed.athletes,
+          matches: ds.matches?.length ? ds.matches : officialSeed.matches,
+          championship: {
+            ...officialSeed.championship,
+            ...ds.championship,
+            regulation: ds.championship.regulation ?? officialSeed.championship.regulation,
+          },
+        }
+      }
       const res = mergeOfficialIguapeUpdates(ds, officialSeed, OFFICIAL_ROSTERS_2026)
       if (
         res.mergedAthletes > 0 ||
@@ -237,6 +264,12 @@ export function subscribeToFirestoreDatasets(
 
   const emitIfReady = () => {
     if (!active) return
+    // Pause live snapshot emissions while a bulk sync is uploading subcollections,
+    // so an optimistic parent championship write never emits an empty skeleton.
+    if (bulkSyncDepth > 0) {
+      deferredEmitCallback = emitIfReady
+      return
+    }
     if (entries.size === 0) {
       onUpdate([])
       return
@@ -245,6 +278,15 @@ export function subscribeToFirestoreDatasets(
     const readyList: ChampionshipDataset[] = []
     for (const entry of entries.values()) {
       if (entry.teamsReady && entry.athletesReady && entry.matchesReady) {
+        // Guard against half-seeded/optimistic skeletons wiping a populated championship:
+        // if groups declare teams, wait until teams subcollection is actually populated.
+        const expectedTeamsCount = entry.championship.groups.reduce(
+          (acc, g) => acc + (g.teamIds?.length ?? 0),
+          0,
+        )
+        if (expectedTeamsCount > 0 && entry.teams.length === 0) {
+          continue
+        }
         readyList.push({
           championship: entry.championship,
           teams: entry.teams,
@@ -254,7 +296,7 @@ export function subscribeToFirestoreDatasets(
       }
     }
 
-    // Only emit when all currently listed championships have loaded their subcollections
+    // Only emit when all currently listed championships have loaded valid subcollections
     if (readyList.length === entries.size) {
       readyList.sort((a, b) =>
         b.championship.createdAt.localeCompare(a.championship.createdAt),
@@ -378,47 +420,57 @@ export async function syncDatasetToFirestore(
   }
 
   const champId = dataset.championship.id
+  bulkSyncDepth += 1
 
-  // 1. Ensure parent championship doc exists first
-  await setDoc(
-    doc(db, 'championships', champId),
-    sanitizeChampionshipForFirestore(dataset.championship),
-    { merge: true },
-  )
-
-  // 2. Write subcollections in rule-safe batches (max 8 docs per batch)
-  const subOps: Array<{ ref: ReturnType<typeof doc>; data: DocumentData }> = [
-    ...dataset.teams.map((t) => ({
-      ref: doc(db, 'championships', champId, 'teams', t.id),
-      data: stripUndefinedDeep(t) as unknown as DocumentData,
-    })),
-    ...dataset.athletes.map((a) => ({
-      ref: doc(db, 'championships', champId, 'athletes', a.id),
-      data: sanitizeAthleteForFirestore(a),
-    })),
-    ...dataset.matches.map((m) => ({
-      ref: doc(db, 'championships', champId, 'matches', m.id),
-      data: sanitizeMatchForFirestore(m),
-    })),
-  ]
-
-  const CHUNK_SIZE = 8
-  const CONCURRENCY = 4
-  const chunks: Array<typeof subOps> = []
-  for (let i = 0; i < subOps.length; i += CHUNK_SIZE) {
-    chunks.push(subOps.slice(i, i + CHUNK_SIZE))
-  }
-
-  for (let i = 0; i < chunks.length; i += CONCURRENCY) {
-    await Promise.all(
-      chunks.slice(i, i + CONCURRENCY).map(async (chunk) => {
-        const batch = writeBatch(db)
-        for (const op of chunk) {
-          batch.set(op.ref, op.data, { merge: true })
-        }
-        await batch.commit()
-      }),
+  try {
+    // 1. Ensure parent championship doc exists first
+    await setDoc(
+      doc(db, 'championships', champId),
+      sanitizeChampionshipForFirestore(dataset.championship),
+      { merge: true },
     )
+
+    // 2. Write subcollections in rule-safe batches (max 8 docs per batch)
+    const subOps: Array<{ ref: ReturnType<typeof doc>; data: DocumentData }> = [
+      ...dataset.teams.map((t) => ({
+        ref: doc(db, 'championships', champId, 'teams', t.id),
+        data: stripUndefinedDeep(t) as unknown as DocumentData,
+      })),
+      ...dataset.athletes.map((a) => ({
+        ref: doc(db, 'championships', champId, 'athletes', a.id),
+        data: sanitizeAthleteForFirestore(a),
+      })),
+      ...dataset.matches.map((m) => ({
+        ref: doc(db, 'championships', champId, 'matches', m.id),
+        data: sanitizeMatchForFirestore(m),
+      })),
+    ]
+
+    const CHUNK_SIZE = 8
+    const CONCURRENCY = 4
+    const chunks: Array<typeof subOps> = []
+    for (let i = 0; i < subOps.length; i += CHUNK_SIZE) {
+      chunks.push(subOps.slice(i, i + CHUNK_SIZE))
+    }
+
+    for (let i = 0; i < chunks.length; i += CONCURRENCY) {
+      await Promise.all(
+        chunks.slice(i, i + CONCURRENCY).map(async (chunk) => {
+          const batch = writeBatch(db)
+          for (const op of chunk) {
+            batch.set(op.ref, op.data, { merge: true })
+          }
+          await batch.commit()
+        }),
+      )
+    }
+  } finally {
+    bulkSyncDepth = Math.max(0, bulkSyncDepth - 1)
+    if (bulkSyncDepth === 0 && deferredEmitCallback) {
+      const cb = deferredEmitCallback
+      deferredEmitCallback = null
+      cb()
+    }
   }
 
   return {
