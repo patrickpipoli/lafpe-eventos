@@ -348,9 +348,16 @@ export function subscribeToFirestoreDatasets(
 }
 
 /**
- * Idempotently writes a full ChampionshipDataset (e.g., Boletim 16 or new tournament)
- * to Cloud Firestore using deterministic document IDs and chunked WriteBatches.
- * The parent championship document is always placed first so `existsAfter` rules pass.
+ * Idempotently writes a full ChampionshipDataset to Cloud Firestore using
+ * deterministic document IDs.
+ *
+ * IMPORTANT: Cloud Firestore Security Rules enforce a hard limit of 20
+ * `get()` / `exists()` / `existsAfter()` calls per multi-document WriteBatch.
+ * Since each subcollection create evaluates `isLafpeAdmin()` (`exists`) and
+ * `championshipExistsAfter()` (`existsAfter`) — 2 calls per doc — we:
+ * 1. Write the parent championship document first (ensuring it exists before subcollections).
+ * 2. Commit subcollection writes in batches of at most 8 docs (<= 16 rule calls/batch),
+ *    running up to 4 batches concurrently so ~335 docs complete in ~1–2s without hitting limits.
  */
 export async function syncDatasetToFirestore(
   dataset: ChampionshipDataset,
@@ -361,11 +368,16 @@ export async function syncDatasetToFirestore(
   }
 
   const champId = dataset.championship.id
-  const ops: Array<{ ref: ReturnType<typeof doc>; data: DocumentData }> = [
-    {
-      ref: doc(db, 'championships', champId),
-      data: sanitizeChampionshipForFirestore(dataset.championship),
-    },
+
+  // 1. Ensure parent championship doc exists first
+  await setDoc(
+    doc(db, 'championships', champId),
+    sanitizeChampionshipForFirestore(dataset.championship),
+    { merge: true },
+  )
+
+  // 2. Write subcollections in rule-safe batches (max 8 docs per batch)
+  const subOps: Array<{ ref: ReturnType<typeof doc>; data: DocumentData }> = [
     ...dataset.teams.map((t) => ({
       ref: doc(db, 'championships', champId, 'teams', t.id),
       data: stripUndefinedDeep(t) as unknown as DocumentData,
@@ -380,13 +392,23 @@ export async function syncDatasetToFirestore(
     })),
   ]
 
-  const CHUNK_SIZE = 350
-  for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
-    const batch = writeBatch(db)
-    for (const op of ops.slice(i, i + CHUNK_SIZE)) {
-      batch.set(op.ref, op.data, { merge: true })
-    }
-    await batch.commit()
+  const CHUNK_SIZE = 8
+  const CONCURRENCY = 4
+  const chunks: Array<typeof subOps> = []
+  for (let i = 0; i < subOps.length; i += CHUNK_SIZE) {
+    chunks.push(subOps.slice(i, i + CHUNK_SIZE))
+  }
+
+  for (let i = 0; i < chunks.length; i += CONCURRENCY) {
+    await Promise.all(
+      chunks.slice(i, i + CONCURRENCY).map(async (chunk) => {
+        const batch = writeBatch(db)
+        for (const op of chunk) {
+          batch.set(op.ref, op.data, { merge: true })
+        }
+        await batch.commit()
+      }),
+    )
   }
 
   return {
@@ -447,7 +469,7 @@ export async function upsertMatchesBatchFirestore(matches: Match[]): Promise<voi
   const { db } = getFirebaseServices()
   if (!isFirebaseConfigured || !db || matches.length === 0) return
 
-  const CHUNK_SIZE = 350
+  const CHUNK_SIZE = 8
   for (let i = 0; i < matches.length; i += CHUNK_SIZE) {
     const batch = writeBatch(db)
     for (const m of matches.slice(i, i + CHUNK_SIZE)) {

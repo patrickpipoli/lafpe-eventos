@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -124,6 +125,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     () => loadLocalDatasets()[0]?.championship.id ?? BOLETIM_16_CHAMPIONSHIP_ID,
   )
   const [toasts, setToasts] = useState<ToastItem[]>([])
+  const [firestoreEmpty, setFirestoreEmpty] = useState(false)
+  const autoSeededRef = useRef(false)
   const [connectionState, setConnection] = useState<Omit<FirebaseConnectionInfo, 'authStatus'>>({
     configured: isFirebaseConfigured,
     projectId: configuredFirebaseProjectId,
@@ -168,10 +171,13 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     const unsubscribe = subscribeToFirestoreDatasets(
       (remote) => {
         if (remote.length > 0) {
+          setFirestoreEmpty(false)
           setDatasets(remote)
           setActiveChampionshipId((curr) =>
             remote.some((d) => d.championship.id === curr) ? curr : remote[0].championship.id,
           )
+        } else {
+          setFirestoreEmpty(true)
         }
         setConnection((prev) => ({
           ...prev,
@@ -200,6 +206,32 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       datasets.find((d) => d.championship.id === activeChampionshipId) ?? datasets[0]
     )
   }, [datasets, activeChampionshipId])
+
+  // Silent one-time cloud bootstrap: when an authenticated admin opens the app
+  // and Cloud Firestore has no championships yet, publish the active dataset
+  // automatically so live scores/rosters immediately sync across all devices.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isAdmin || !firestoreEmpty || autoSeededRef.current) return
+    if (!activeDataset) return
+
+    autoSeededRef.current = true
+    void syncDatasetToFirestore(activeDataset)
+      .then(() => {
+        setFirestoreEmpty(false)
+        setConnection((prev) => ({
+          ...prev,
+          mode: 'firestore',
+          lastSyncAt: new Date().toISOString(),
+          lastError: null,
+        }))
+        notify('Base do campeonato publicada automaticamente na nuvem.', 'success')
+      })
+      .catch((err: unknown) => {
+        autoSeededRef.current = false
+        const msg = err instanceof Error ? err.message : 'Falha ao publicar base na nuvem.'
+        setConnection((prev) => ({ ...prev, lastError: msg }))
+      })
+  }, [activeDataset, firestoreEmpty, isAdmin, notify])
 
   const mutateDataset = useCallback(
     (championshipId: string, updater: (ds: ChampionshipDataset) => ChampionshipDataset) => {

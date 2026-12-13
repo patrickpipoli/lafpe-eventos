@@ -3,6 +3,8 @@ import {
   BookOpen,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
   Cloud,
   CloudOff,
   Download,
@@ -15,6 +17,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Trophy,
   Users,
   X,
@@ -70,7 +73,8 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview')
   const [builderOpen, setBuilderOpen] = useState(false)
 
-  // Firestore & Reset UI states
+  // Maintenance drawer (collapsed by default so main Admin screen stays clean)
+  const [showAdvancedTools, setShowAdvancedTools] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
   const [isMergingOfficial, setIsMergingOfficial] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -219,9 +223,25 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
             <h1 className="mt-1 text-xl font-bold leading-tight text-white sm:text-2xl">
               {championship.name}
             </h1>
-            <p className="mt-1 text-xs text-pitch-100/80">
-              {championship.city} • Temporada {championship.season} • {championship.organizer}
-            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-pitch-100/80">
+              <span>
+                {championship.city} • Temporada {championship.season}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  isFirestoreActive
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-white/10 text-gold-400'
+                }`}
+              >
+                {isFirestoreActive ? (
+                  <Cloud className="h-3 w-3" />
+                ) : (
+                  <CloudOff className="h-3 w-3" />
+                )}
+                {isFirestoreActive ? 'Nuvem ativa' : 'Modo local'}
+              </span>
+            </div>
           </div>
 
           <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
@@ -311,171 +331,11 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
       {/* Tab 1: Visão Geral & Grupos */}
       {activeTab === 'overview' && (
         <div className="space-y-5">
-          {/* Firebase / Firestore Connection Card */}
-          <section className="overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                    isFirestoreActive
-                      ? 'bg-pitch-100 text-pitch-800'
-                      : 'bg-gold-100 text-gold-800'
-                  }`}
-                >
-                  {isFirestoreActive ? (
-                    <Cloud className="h-5 w-5" />
-                  ) : (
-                    <CloudOff className="h-5 w-5" />
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-ink">
-                      Armazenamento e conexão Firestore
-                    </h2>
-                    <span
-                      className={`inline-flex max-w-full items-center truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        isFirestoreActive
-                          ? 'bg-pitch-100 text-pitch-800'
-                          : 'bg-gold-100 text-gold-800'
-                      }`}
-                    >
-                      {isFirestoreActive
-                        ? `Conectado • ${connection.projectId}`
-                        : 'Modo local offline (Boletim 16)'}
-                    </span>
-                  </div>
-
-                  {isFirestoreActive ? (
-                    <p className="mt-1 break-words text-xs text-ink-muted">
-                      Projeto ativo:{' '}
-                      <code className="break-all rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                        {connection.projectId}
-                      </code>{' '}
-                      • Última sincronização:{' '}
-                      <span className="tabular-nums">
-                        {formatSyncTimestamp(connection.lastSyncAt)}
-                      </span>
-                      .
-                    </p>
-                  ) : (
-                    <div className="mt-1.5 space-y-2 text-xs text-ink-muted">
-                      <p>
-                        Os dados estão sendo salvos localmente no navegador (
-                        <code className="rounded bg-surface px-1 py-0.5 font-mono text-[11px] text-ink">
-                          localStorage
-                        </code>
-                        ) com a base oficial do Boletim 16.
-                      </p>
-                      <div className="space-y-1.5">
-                        <p>
-                          Para gravar na nuvem via Firebase Firestore, configure no{' '}
-                          <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
-                            .env
-                          </code>
-                          :
-                        </p>
-                        <div className="flex flex-wrap gap-1">
-                          {[
-                            'VITE_FIREBASE_API_KEY',
-                            'VITE_FIREBASE_AUTH_DOMAIN',
-                            'VITE_FIREBASE_PROJECT_ID',
-                            'VITE_FIREBASE_STORAGE_BUCKET',
-                            'VITE_FIREBASE_MESSAGING_SENDER_ID',
-                            'VITE_FIREBASE_APP_ID',
-                          ].map((envKey) => (
-                            <code
-                              key={envKey}
-                              className="break-all rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink"
-                            >
-                              {envKey}
-                            </code>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {connection.lastError && (
-                    <p className="mt-2 break-words rounded-lg border border-red-card/30 bg-red-100 px-3 py-2 text-xs font-medium text-red-800">
-                      Último aviso de sincronização: {connection.lastError}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Action buttons */}
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
-                <button
-                  type="button"
-                  onClick={handleSyncFirestore}
-                  disabled={isSyncing}
-                  className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-pitch-900 px-4 text-xs font-bold text-white hover:bg-pitch-800 disabled:opacity-60 sm:w-auto cursor-pointer"
-                >
-                  <RefreshCw className={`h-4 w-4 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar com Firestore'}</span>
-                </button>
-
-                {championship.id === BOLETIM_16_CHAMPIONSHIP_ID && (
-                  <button
-                    type="button"
-                    onClick={handleMergeOfficial}
-                    disabled={isMergingOfficial}
-                    title="Mescla os elencos completos dos 8 PDFs, regulamento e cruzamento oficial sem duplicar atletas ou apagar cartões/gols."
-                    className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-gold-500/60 bg-gold-100 px-4 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 disabled:opacity-60 sm:w-auto cursor-pointer"
-                  >
-                    <FileSpreadsheet className="h-4 w-4 shrink-0" />
-                    <span>
-                      {isMergingOfficial
-                        ? 'Mesclando elencos...'
-                        : 'Mesclar elencos & regulamento (PDFs)'}
-                    </span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleExportJson}
-                  className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-xs font-bold text-ink hover:border-pitch-700 hover:text-pitch-800 sm:w-auto cursor-pointer"
-                >
-                  <Download className="h-4 w-4 shrink-0" />
-                  <span>Exportar JSON</span>
-                </button>
-
-                {confirmReset ? (
-                  <div className="flex w-full items-center gap-2 sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        resetDemoData()
-                        setConfirmReset(false)
-                      }}
-                      className="ui-press min-h-[44px] flex-1 rounded-xl bg-red-card px-3.5 text-xs font-bold text-white hover:bg-red-800 sm:flex-none cursor-pointer"
-                    >
-                      Confirmar restauração
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(false)}
-                      className="ui-press min-h-[44px] rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-xs font-bold text-ink-muted hover:border-red-card/40 hover:bg-red-100 hover:text-red-800 sm:w-auto cursor-pointer"
-                  >
-                    <RotateCcw className="h-4 w-4 shrink-0" />
-                    <span>Restaurar Boletim 16</span>
-                  </button>
-                )}
-              </div>
+          {connection.lastError && (
+            <div className="rounded-xl border border-red-card/30 bg-red-100 px-4 py-3 text-xs font-medium text-red-800">
+              Aviso de sincronização: {connection.lastError}
             </div>
-          </section>
+          )}
 
           {/* Grupos e Classificação */}
           <section className="overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -737,6 +597,105 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                 </button>
               </div>
             </form>
+          </section>
+
+          {/* Discreet Collapsible Maintenance Drawer (keeps Admin UI clean for organizers) */}
+          <section className="overflow-hidden rounded-2xl border border-border bg-card">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedTools((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-semibold text-ink-muted hover:bg-surface/60 hover:text-ink sm:px-5 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-ink-soft" />
+                <span>Opções avançadas (backup e manutenção)</span>
+              </span>
+              {showAdvancedTools ? (
+                <ChevronUp className="h-4 w-4 shrink-0" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0" />
+              )}
+            </button>
+
+            {showAdvancedTools && (
+              <div className="space-y-3 border-t border-border bg-surface/40 px-4 py-4 sm:px-5">
+                <p className="text-xs text-ink-muted">
+                  A sincronização com a nuvem acontece automaticamente a cada alteração salva.
+                  Use os botões abaixo apenas para backup manual ou manutenção da base. Última
+                  atualização:{' '}
+                  <span className="font-semibold text-ink tabular-nums">
+                    {formatSyncTimestamp(connection.lastSyncAt)}
+                  </span>
+                  .
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSyncFirestore}
+                    disabled={isSyncing}
+                    className="ui-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-pitch-950 px-3.5 text-xs font-bold text-gold-400 hover:bg-pitch-800 disabled:opacity-60 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                    <span>{isSyncing ? 'Sincronizando...' : 'Forçar sincronização'}</span>
+                  </button>
+
+                  {championship.id === BOLETIM_16_CHAMPIONSHIP_ID && (
+                    <button
+                      type="button"
+                      onClick={handleMergeOfficial}
+                      disabled={isMergingOfficial}
+                      className="ui-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-bold text-ink hover:border-gold-500 disabled:opacity-60 cursor-pointer"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-gold-800" />
+                      <span>
+                        {isMergingOfficial ? 'Mesclando...' : 'Mesclar elencos oficiais (PDFs)'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleExportJson}
+                    className="ui-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-bold text-ink hover:border-gold-500 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Exportar backup JSON</span>
+                  </button>
+
+                  {confirmReset ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetDemoData()
+                          setConfirmReset(false)
+                        }}
+                        className="ui-press min-h-[40px] rounded-xl bg-red-card px-3 text-xs font-bold text-white hover:bg-red-800 cursor-pointer"
+                      >
+                        Confirmar restauração
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(false)}
+                        className="ui-press min-h-[40px] rounded-xl border border-border bg-card px-3 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(true)}
+                      className="ui-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-bold text-ink-muted hover:border-red-card/40 hover:bg-red-100 hover:text-red-800 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Restaurar base local</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </section>
         </div>
       )}
