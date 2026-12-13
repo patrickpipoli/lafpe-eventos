@@ -285,7 +285,13 @@ function LafpeShell() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-ink-muted">
           <p>
             <strong className="font-semibold text-ink">LAFPE – Eventos Esportivos</strong> •{' '}
-            <span>{activeDataset.championship.instagramHandle}</span> •{' '}
+            <a
+              href="https://lafpe.online"
+              className="font-semibold text-ink underline-offset-2 hover:text-gold-800 hover:underline"
+            >
+              lafpe.online
+            </a>{' '}
+            • <span>{activeDataset.championship.instagramHandle}</span> •{' '}
             <span className="tabular-nums">{activeDataset.championship.contactPhone}</span>
           </p>
           <div className="flex flex-wrap items-center gap-3">

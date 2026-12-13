@@ -123,10 +123,7 @@ export function buildMatchShareText(
   }
 
   parts.push(`Organização: ${championship.organizer} (${championship.instagramHandle})`)
-
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    parts.push(`Acompanhe ao vivo: ${window.location.origin}`)
-  }
+  parts.push('Acompanhe ao vivo: https://lafpe.online')
 
   return parts.join('\n')
 }
@@ -454,7 +451,7 @@ export async function renderMatchCardPng({
 
   ctx.fillStyle = '#9CA3AF'
   ctx.font = '600 19px "Manrope", sans-serif'
-  ctx.fillText('Acompanhe classificação, jogos e artilharia em lafpe-eventos.vercel.app', W / 2, footerY + 36)
+  ctx.fillText('Acompanhe classificação, jogos e artilharia em lafpe.online', W / 2, footerY + 36)
 
   const dataUrl = canvas.toDataURL('image/png')
   const blob = await new Promise<Blob>((resolve, reject) => {
