@@ -23,22 +23,23 @@ const TEAMS_SPEC: Array<{
   shortName: string
   primaryColor: string
   accentColor: string
+  logoUrl?: string
 }> = [
   // Grupo I
-  { id: 'aloha', groupId: 'grupo-1', name: 'ALOHA', shortName: 'ALO', primaryColor: '#0F684C', accentColor: '#F59E0B' },
-  { id: 'nacional', groupId: 'grupo-1', name: 'NACIONAL', shortName: 'NAC', primaryColor: '#1D4ED8', accentColor: '#DC2626' },
+  { id: 'aloha', groupId: 'grupo-1', name: 'ALOHA', shortName: 'ALO', primaryColor: '#0F684C', accentColor: '#F59E0B', logoUrl: '/logos/iguape/aloha.png' },
+  { id: 'nacional', groupId: 'grupo-1', name: 'NACIONAL', shortName: 'NAC', primaryColor: '#1D4ED8', accentColor: '#DC2626', logoUrl: '/logos/iguape/nacional.png' },
   { id: 'atletico-juniors', groupId: 'grupo-1', name: 'ATLÉTICO JUNIORS', shortName: 'ATJ', primaryColor: '#B91C1C', accentColor: '#111827' },
-  { id: 'atletico-icaparano', groupId: 'grupo-1', name: 'ATLÉTICO ICAPARANO', shortName: 'ICA', primaryColor: '#15803D', accentColor: '#FACC15' },
-  { id: 'fenix', groupId: 'grupo-1', name: 'FENIX', shortName: 'FEN', primaryColor: '#C2410C', accentColor: '#FDE047' },
-  { id: 'bar-sem-lona', groupId: 'grupo-1', name: 'BAR SEM LONA', shortName: 'BSL', primaryColor: '#374151', accentColor: '#F59E0B' },
-  { id: 'fonte', groupId: 'grupo-1', name: 'FONTE', shortName: 'FON', primaryColor: '#0369A1', accentColor: '#E0F2FE' },
+  { id: 'atletico-icaparano', groupId: 'grupo-1', name: 'ATLÉTICO ICAPARANO', shortName: 'ICA', primaryColor: '#15803D', accentColor: '#FACC15', logoUrl: '/logos/iguape/atletico-icaparano.png' },
+  { id: 'fenix', groupId: 'grupo-1', name: 'FENIX', shortName: 'FEN', primaryColor: '#C2410C', accentColor: '#FDE047', logoUrl: '/logos/iguape/fenix.png' },
+  { id: 'bar-sem-lona', groupId: 'grupo-1', name: 'BAR SEM LONA', shortName: 'BSL', primaryColor: '#374151', accentColor: '#F59E0B', logoUrl: '/logos/iguape/bar-sem-lona.png' },
+  { id: 'fonte', groupId: 'grupo-1', name: 'FONTE', shortName: 'FON', primaryColor: '#0369A1', accentColor: '#E0F2FE', logoUrl: '/logos/iguape/fonte.png' },
   // Grupo II
-  { id: 'resenha', groupId: 'grupo-2', name: 'RESENHA', shortName: 'RES', primaryColor: '#111827', accentColor: '#10B981' },
-  { id: 'alianca', groupId: 'grupo-2', name: 'ALIANÇA', shortName: 'ALI', primaryColor: '#047857', accentColor: '#FFFFFF' },
-  { id: 'unesp', groupId: 'grupo-2', name: 'UNESP', shortName: 'UNE', primaryColor: '#0284C7', accentColor: '#F8FAFC' },
-  { id: 'beira-rio', groupId: 'grupo-2', name: 'BEIRA RIO', shortName: 'BRI', primaryColor: '#991B1B', accentColor: '#FCA5A5' },
-  { id: 'corinthians', groupId: 'grupo-2', name: 'CORINTHIANS', shortName: 'COR', primaryColor: '#18181B', accentColor: '#E4E4E7' },
-  { id: 'real-sintonia', groupId: 'grupo-2', name: 'REAL SINTONIA', shortName: 'RSI', primaryColor: '#92400E', accentColor: '#FDE68A' },
+  { id: 'resenha', groupId: 'grupo-2', name: 'RESENHA', shortName: 'RES', primaryColor: '#111827', accentColor: '#10B981', logoUrl: '/logos/iguape/resenha.png' },
+  { id: 'alianca', groupId: 'grupo-2', name: 'ALIANÇA', shortName: 'ALI', primaryColor: '#047857', accentColor: '#FFFFFF', logoUrl: '/logos/iguape/alianca.png' },
+  { id: 'unesp', groupId: 'grupo-2', name: 'UNESP', shortName: 'UNE', primaryColor: '#0284C7', accentColor: '#F8FAFC', logoUrl: '/logos/iguape/unesp.png' },
+  { id: 'beira-rio', groupId: 'grupo-2', name: 'BEIRA RIO', shortName: 'BRI', primaryColor: '#991B1B', accentColor: '#FCA5A5', logoUrl: '/logos/iguape/beira-rio.png' },
+  { id: 'corinthians', groupId: 'grupo-2', name: 'CORINTHIANS', shortName: 'COR', primaryColor: '#18181B', accentColor: '#E4E4E7', logoUrl: '/logos/iguape/corinthians.png' },
+  { id: 'real-sintonia', groupId: 'grupo-2', name: 'REAL SINTONIA', shortName: 'RSI', primaryColor: '#92400E', accentColor: '#FDE68A', logoUrl: '/logos/iguape/real-sintonia.png' },
 ]
 
 const teams: Team[] = TEAMS_SPEC.map((t) => ({
