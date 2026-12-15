@@ -29,6 +29,7 @@ export function AdminLoginGate({
   const {
     user,
     isAdmin,
+    adminStatus,
     loading,
     checkingAdmin,
     error,
@@ -50,12 +51,12 @@ export function AdminLoginGate({
     return <>{children}</>
   }
 
-  if (loading) {
+  if (loading || (user && !isAdmin && (adminStatus === 'idle' || (checkingAdmin && !recheckFeedback)))) {
     return (
       <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-6 text-center">
-        <RefreshCw className="h-5 w-5 animate-spin text-pitch-800" />
+        <RefreshCw className="h-5 w-5 animate-spin text-pitch-800 dark:text-gold-400" />
         <p className="text-sm font-medium text-ink-muted">
-          Verificando sessão administrativa no Firebase...
+          {user ? 'Verificando sua permissão de administrador...' : 'Verificando sessão administrativa...'}
         </p>
       </div>
     )
@@ -88,15 +89,9 @@ export function AdminLoginGate({
   }
 
   const handleRecheck = async () => {
-    setRecheckFeedback(null)
+    setRecheckFeedback('Verificando...')
     const allowed = await refreshAdminStatus()
-    if (!allowed) {
-      setRecheckFeedback(
-        'Permissão ainda não encontrada. Confirme se o documento admins/' +
-          (user?.uid ?? '{uid}') +
-          ' foi salvo no Firestore.',
-      )
-    }
+    setRecheckFeedback(allowed ? null : 'Ainda sem acesso. Se a liberação acabou de ser feita, aguarde alguns segundos e tente de novo.')
   }
 
   const contextTitle =
@@ -109,18 +104,34 @@ export function AdminLoginGate({
       ? 'Entre com sua conta de organizador ou mesário para lançar placares, gols, cartões e inscrever atletas.'
       : 'Entre com sua conta autorizada para criar campeonatos, gerenciar atletas e sincronizar dados com o Firestore.'
 
-  // Signed in with Firebase Auth, but UID is not yet authorized in admins/{uid}
+  // Signed in with Firebase Auth, but not authorized (or the check failed)
   if (user && !isAdmin) {
     const sampleDocJson = JSON.stringify(
       {
         email: user.email ?? 'admin@lafpe.com.br',
         role: 'admin',
         active: true,
-        createdAt: '2026-12-12T00:00:00.000Z',
+        createdAt: 'AAAA-MM-DDT00:00:00.000Z',
       },
       null,
       2,
     )
+
+    const denial =
+      adminStatus === 'check_failed'
+        ? {
+            title: 'Não foi possível confirmar seu acesso',
+            body: 'A verificação falhou por conexão ou instabilidade. Isso não significa que você perdeu o acesso. Confira sua internet e toque em "Verificar de novo".',
+          }
+        : adminStatus === 'inactive'
+          ? {
+              title: 'Acesso de administrador desativado',
+              body: 'Sua conta está cadastrada, mas o acesso foi desativado pela organização. Fale com o responsável da LAFPE para reativar.',
+            }
+          : {
+              title: 'Sua conta ainda não tem acesso de administrador',
+              body: 'O login deu certo, mas esta conta ainda não foi liberada para editar jogos, súmulas e atletas. Envie o código abaixo para o responsável da LAFPE liberar o acesso.',
+            }
 
     return (
       <div className={compact ? 'p-4 sm:p-6' : 'mx-auto max-w-xl py-4'}>
@@ -131,23 +142,20 @@ export function AdminLoginGate({
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-base font-bold text-ink sm:text-lg">
-                Conta autenticada sem permissão de administrador
+                {denial.title}
               </h2>
               <p className="mt-1 text-sm text-ink-muted">
-                Você entrou como <strong className="font-semibold text-ink">{user.email}</strong>, mas
-                as regras do Firestore exigem que este UID esteja cadastrado em{' '}
-                <code className="rounded bg-subtle px-1.5 py-0.5 text-xs font-semibold text-ink">
-                  admins/{'{uid}'}
-                </code>{' '}
-                (ou possua custom claim <code className="rounded bg-subtle px-1 py-0.5 text-xs">role: &quot;admin&quot;</code>).
+                Conectado como{' '}
+                <strong className="break-all font-semibold text-ink">{user.email}</strong>.
               </p>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted">{denial.body}</p>
             </div>
           </div>
 
           <div className="mt-4 rounded-xl border border-border bg-surface p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                Seu UID no Firebase Auth
+                Código da sua conta
               </span>
               <button
                 type="button"
@@ -162,7 +170,7 @@ export function AdminLoginGate({
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" />
-                    Copiar UID
+                    Copiar código
                   </>
                 )}
               </button>
@@ -170,26 +178,32 @@ export function AdminLoginGate({
             <p className="mt-1.5 break-all font-mono text-xs font-semibold text-ink">{user.uid}</p>
           </div>
 
-          <div className="mt-4 space-y-2 text-xs text-ink-muted">
-            <p className="font-semibold text-ink">Como liberar este administrador no Firebase Console:</p>
-            <ol className="list-decimal space-y-1 pl-4 leading-relaxed">
-              <li>
-                Abra o Firestore do projeto{' '}
-                <strong className="text-ink">{configuredFirebaseProjectId ?? 'lafpe-eventos-esportivos'}</strong>.
-              </li>
-              <li>
-                Crie a coleção <code className="rounded bg-subtle px-1 py-0.5 text-ink">admins</code> e um
-                documento cujo <strong>ID do documento</strong> seja exatamente o UID acima.
-              </li>
-              <li>Adicione os campos abaixo para registro e auditoria:</li>
-            </ol>
-            <pre className="overflow-x-auto rounded-xl border border-border bg-pitch-950 p-3 font-mono text-[11px] leading-relaxed text-pitch-50">
-              {sampleDocJson}
-            </pre>
-          </div>
+          {adminStatus !== 'check_failed' && (
+            <details className="mt-4 rounded-xl border border-border bg-surface p-3.5 text-xs text-ink-muted">
+              <summary className="cursor-pointer font-semibold text-ink">
+                Para o responsável técnico: como liberar
+              </summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-4 leading-relaxed">
+                <li>
+                  No Firestore do projeto{' '}
+                  <strong className="text-ink">{configuredFirebaseProjectId ?? 'lafpe-eventos-esportivos'}</strong>, abra a
+                  coleção <code className="rounded bg-subtle px-1 py-0.5 text-ink">admins</code>.
+                </li>
+                <li>
+                  Crie (ou edite) o documento com ID igual ao código acima e os campos:
+                </li>
+              </ol>
+              <pre className="mt-2 overflow-x-auto rounded-xl border border-border bg-pitch-950 p-3 font-mono text-[11px] leading-relaxed text-pitch-50">
+                {sampleDocJson}
+              </pre>
+            </details>
+          )}
 
           {recheckFeedback && (
-            <p className="mt-3 rounded-lg border border-red-card/35 bg-red-100 px-3 py-2 text-xs font-medium text-red-800">
+            <p
+              role="status"
+              className="mt-3 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-ink"
+            >
               {recheckFeedback}
             </p>
           )}
@@ -199,18 +213,21 @@ export function AdminLoginGate({
               type="button"
               onClick={handleRecheck}
               disabled={checkingAdmin}
-              className="ui-press inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-pitch-900 px-4 text-sm font-semibold text-white hover:bg-pitch-800 disabled:opacity-60"
+              className="ui-press inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-pitch-900 px-4 text-sm font-semibold text-white hover:bg-pitch-800 disabled:opacity-60 dark:bg-gold-500 dark:text-pitch-950 dark:hover:bg-gold-400"
             >
               <RefreshCw className={`h-4 w-4 ${checkingAdmin ? 'animate-spin' : ''}`} />
-              {checkingAdmin ? 'Verificando...' : 'Reverificar permissão'}
+              {checkingAdmin ? 'Verificando...' : 'Verificar de novo'}
             </button>
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => {
+                setRecheckFeedback(null)
+                void signOut()
+              }}
               className="ui-press inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-ink hover:bg-subtle"
             >
               <LogOut className="h-4 w-4" />
-              Sair
+              Entrar com outra conta
             </button>
           </div>
         </div>

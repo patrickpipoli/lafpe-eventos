@@ -41,6 +41,7 @@ import type {
   UpdateMatchInput,
 } from '../types/domain'
 import { mergeOfficialIguapeUpdates } from '../utils/rosterMerge'
+import { friendlyFirestoreError } from '../utils/firestoreErrors'
 import {
   computeGroupStandings,
   makeShortName,
@@ -254,7 +255,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       })
       .catch((err: unknown) => {
         autoSeededRef.current = false
-        const msg = err instanceof Error ? err.message : 'Falha ao publicar base na nuvem.'
+        const msg = friendlyFirestoreError(err, 'Falha ao publicar base na nuvem.')
         setConnection((prev) => ({ ...prev, lastError: msg }))
       })
   }, [activeDataset, firestoreEmpty, isAdmin, notify])
@@ -437,7 +438,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       if (isFirebaseConfigured && isAdmin) {
         void syncDatasetToFirestore(newDataset).catch((err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Erro ao gravar campeonato no Firestore.'
+          const msg = friendlyFirestoreError(err, 'Erro ao gravar campeonato no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -479,7 +480,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       }))
       if (isFirebaseConfigured && isAdmin) {
         void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Erro ao atualizar grupo no Firestore.'
+          const msg = friendlyFirestoreError(err, 'Erro ao atualizar grupo no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -514,7 +515,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       }))
       if (isFirebaseConfigured && isAdmin) {
         void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Erro ao criar grupo no Firestore.'
+          const msg = friendlyFirestoreError(err, 'Erro ao criar grupo no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -819,7 +820,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       if (isFirebaseConfigured && isAdmin) {
         void upsertAthleteFirestore(athlete).catch((err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Erro ao salvar atleta no Firestore.'
+          const msg = friendlyFirestoreError(err, 'Erro ao salvar atleta no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -850,7 +851,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       }))
       if (isFirebaseConfigured && isAdmin) {
         void upsertAthleteFirestore(updated).catch((err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Erro ao atualizar atleta no Firestore.'
+          const msg = friendlyFirestoreError(err, 'Erro ao atualizar atleta no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -986,7 +987,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           : upsertMatchesBatchFirestore(matchesToPersist)
 
         void persistPromise.catch((err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Erro ao atualizar partida no Firestore.'
+          const msg = friendlyFirestoreError(err, 'Erro ao atualizar partida no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -1020,7 +1021,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       if (isFirebaseConfigured && isAdmin) {
         void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
           const msg =
-            err instanceof Error ? err.message : 'Erro ao salvar regulamento no Firestore.'
+            friendlyFirestoreError(err, 'Erro ao salvar regulamento no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -1067,7 +1068,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       if (isFirebaseConfigured && isAdmin && matchesToPersist.length > 0) {
         void upsertMatchesBatchFirestore(matchesToPersist).catch((err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Erro ao salvar súmula no Firestore.'
+          const msg = friendlyFirestoreError(err, 'Erro ao salvar súmula no Firestore.')
           notify(msg, 'error')
         })
       }
@@ -1092,7 +1093,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     }
     if (!isAdmin) {
       notify(
-        'Faça login com uma conta cadastrada em admins/{uid} para sincronizar com o Firestore.',
+        'Entre com uma conta de administrador liberada para sincronizar com a nuvem.',
         'error',
       )
       return
@@ -1109,7 +1110,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         `Sincronizado sem duplicidades: ${summary.teamsCount} equipes, ${summary.athletesCount} atletas e ${summary.matchesCount} jogos no Firestore.`,
       )
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erro ao gravar no Firestore.'
+      const msg = friendlyFirestoreError(err, 'Erro ao gravar no Firestore.')
       setConnection((prev) => ({ ...prev, lastError: msg }))
       notify(msg, 'error')
     }
@@ -1143,7 +1144,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           lastError: null,
         }))
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Erro ao gravar mesclagem no Firestore.'
+        const msg = friendlyFirestoreError(err, 'Erro ao gravar mesclagem no Firestore.')
         setConnection((prev) => ({ ...prev, lastError: msg }))
         notify(msg, 'error')
         return
