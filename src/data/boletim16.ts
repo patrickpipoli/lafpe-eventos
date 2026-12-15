@@ -28,7 +28,7 @@ const TEAMS_SPEC: Array<{
   // Grupo I
   { id: 'aloha', groupId: 'grupo-1', name: 'ALOHA', shortName: 'ALO', primaryColor: '#0F684C', accentColor: '#F59E0B', logoUrl: '/logos/iguape/aloha.png' },
   { id: 'nacional', groupId: 'grupo-1', name: 'NACIONAL', shortName: 'NAC', primaryColor: '#1D4ED8', accentColor: '#DC2626', logoUrl: '/logos/iguape/nacional.png' },
-  { id: 'atletico-juniors', groupId: 'grupo-1', name: 'ATLÉTICO JUNIORS', shortName: 'ATJ', primaryColor: '#B91C1C', accentColor: '#111827' },
+  { id: 'atletico-juniors', groupId: 'grupo-1', name: 'ATLÉTICO JUNIORS', shortName: 'ATJ', primaryColor: '#B91C1C', accentColor: '#111827', logoUrl: '/logos/iguape/atletico-juniors.png' },
   { id: 'atletico-icaparano', groupId: 'grupo-1', name: 'ATLÉTICO ICAPARANO', shortName: 'ICA', primaryColor: '#15803D', accentColor: '#FACC15', logoUrl: '/logos/iguape/atletico-icaparano.png' },
   { id: 'fenix', groupId: 'grupo-1', name: 'FENIX', shortName: 'FEN', primaryColor: '#C2410C', accentColor: '#FDE047', logoUrl: '/logos/iguape/fenix.png' },
   { id: 'bar-sem-lona', groupId: 'grupo-1', name: 'BAR SEM LONA', shortName: 'BSL', primaryColor: '#374151', accentColor: '#F59E0B', logoUrl: '/logos/iguape/bar-sem-lona.png' },
