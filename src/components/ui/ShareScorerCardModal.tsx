@@ -12,16 +12,18 @@ import {
 } from 'lucide-react'
 import { useChampionship } from '../../context/ChampionshipContext'
 import { useModalScrollLock } from '../../hooks/useModalScrollLock'
-import type { Athlete, Team } from '../../types/domain'
 import type { RenderedMatchCard, ShareCardFormat } from '../../utils/matchCardCanvas'
-import { buildScorerShareText, renderScorerCardPng } from '../../utils/scorerCardCanvas'
+import {
+  buildScorerShareText,
+  buildTopScorersShareText,
+  renderScorerCardPng,
+  renderTopScorersCardPng,
+  type TopScorerCardEntry,
+} from '../../utils/scorerCardCanvas'
 
-export interface ShareScorerTarget {
-  athlete: Athlete
-  team: Team
-  goals: number
-  rank: number
-}
+export type ShareScorerTarget =
+  | { mode: 'top3'; entries: TopScorerCardEntry[] }
+  | { mode: 'single'; entry: TopScorerCardEntry }
 
 export interface ShareScorerCardModalProps {
   target: ShareScorerTarget | null
@@ -41,22 +43,38 @@ export function ShareScorerCardModal({ target, onClose }: ShareScorerCardModalPr
   useModalScrollLock(Boolean(target), onClose)
 
   const renderKey = target
-    ? `${activeDataset.championship.id}-${target.athlete.id}-${target.goals}-${target.rank}-${format}`
+    ? target.mode === 'top3'
+      ? `top3-${activeDataset.championship.id}-${target.entries
+          .slice(0, 3)
+          .map((e) => `${e.athlete.id}:${e.goals}:${e.rank}`)
+          .join('|')}-${format}`
+      : `single-${activeDataset.championship.id}-${target.entry.athlete.id}-${target.entry.goals}-${target.entry.rank}-${format}`
     : ''
+
   const rendered = renderedState?.key === renderKey ? renderedState.card : null
   const generating = Boolean(target) && !rendered
 
   useEffect(() => {
     if (!target || !renderKey) return
     let cancelled = false
-    renderScorerCardPng({
-      championship: activeDataset.championship,
-      athlete: target.athlete,
-      team: target.team,
-      goals: target.goals,
-      rank: target.rank,
-      format,
-    })
+
+    const task =
+      target.mode === 'top3'
+        ? renderTopScorersCardPng({
+            championship: activeDataset.championship,
+            entries: target.entries,
+            format,
+          })
+        : renderScorerCardPng({
+            championship: activeDataset.championship,
+            athlete: target.entry.athlete,
+            team: target.entry.team,
+            goals: target.entry.goals,
+            rank: target.entry.rank,
+            format,
+          })
+
+    task
       .then((result) => {
         if (!cancelled) {
           setRenderedState({ key: renderKey, card: result })
@@ -64,7 +82,7 @@ export function ShareScorerCardModal({ target, onClose }: ShareScorerCardModalPr
       })
       .catch(() => {
         if (!cancelled) {
-          notify('Não foi possível gerar a imagem do card do artilheiro.', 'error')
+          notify('Não foi possível gerar a imagem do card da artilharia.', 'error')
         }
       })
 
@@ -75,13 +93,23 @@ export function ShareScorerCardModal({ target, onClose }: ShareScorerCardModalPr
 
   if (!target || typeof document === 'undefined') return null
 
-  const shareText = buildScorerShareText(
-    activeDataset.championship,
-    target.athlete,
-    target.team,
-    target.goals,
-    target.rank,
-  )
+  const shareText =
+    target.mode === 'top3'
+      ? buildTopScorersShareText(activeDataset.championship, target.entries)
+      : buildScorerShareText(
+          activeDataset.championship,
+          target.entry.athlete,
+          target.entry.team,
+          target.entry.goals,
+          target.entry.rank,
+        )
+
+  const modalSubtitle =
+    target.mode === 'top3' ? 'Card Oficial — Top 3 Artilheiros' : 'Card Oficial de Artilharia'
+  const modalTitle =
+    target.mode === 'top3'
+      ? activeDataset.championship.shortName
+      : target.entry.athlete.name
 
   const handleDownload = () => {
     if (!rendered) return
@@ -93,7 +121,7 @@ export function ShareScorerCardModal({ target, onClose }: ShareScorerCardModalPr
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-    notify('Card do artilheiro baixado em PNG.')
+    notify('Card da artilharia baixado em PNG.')
   }
 
   const handleNativeShare = async () => {
@@ -128,7 +156,7 @@ export function ShareScorerCardModal({ target, onClose }: ShareScorerCardModalPr
     try {
       await navigator.clipboard.writeText(shareText)
       setCopiedText(true)
-      notify('Texto do artilheiro copiado para WhatsApp/Instagram.')
+      notify('Legenda da artilharia copiada para WhatsApp/Instagram.')
       window.setTimeout(() => setCopiedText(false), 2200)
     } catch {
       notify('Não foi possível copiar o texto automaticamente.', 'error')
@@ -151,20 +179,20 @@ export function ShareScorerCardModal({ target, onClose }: ShareScorerCardModalPr
         <header className="stadium-surface flex items-center justify-between gap-3 border-b border-gold-500/30 px-4 py-3.5 text-white sm:px-5">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-gold-400">
-              Card Oficial de Artilharia
+              {modalSubtitle}
             </p>
             <h2
               id="share-scorer-card-title"
               className="truncate font-display text-base font-bold text-white"
             >
-              {target.athlete.name}
+              {modalTitle}
             </h2>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela de compartilhamento do artilheiro"
+            aria-label="Fechar janela de compartilhamento da artilharia"
             className="ui-press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
           >
             <X className="h-4.5 w-4.5" />
@@ -217,7 +245,7 @@ export function ShareScorerCardModal({ target, onClose }: ShareScorerCardModalPr
             ) : (
               <img
                 src={rendered.dataUrl}
-                alt={`Card oficial de artilharia — ${target.athlete.name}`}
+                alt={`Card oficial da artilharia — ${modalTitle}`}
                 className={`w-auto rounded-xl object-contain shadow-lg ${
                   format === 'story' ? 'max-h-[420px]' : 'max-h-[380px]'
                 }`}

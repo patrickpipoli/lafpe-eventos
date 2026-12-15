@@ -347,19 +347,21 @@ export function ScorersAndDisciplineView({
               {rankedScorers.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const top = rankedScorers[0]
+                  onClick={() =>
                     setShareScorerTarget({
-                      athlete: top.athlete,
-                      team: top.team,
-                      goals: top.goals,
-                      rank: top.rank,
+                      mode: 'top3',
+                      entries: rankedScorers.slice(0, 3).map((r) => ({
+                        athlete: r.athlete,
+                        team: r.team,
+                        goals: r.goals,
+                        rank: r.rank,
+                      })),
                     })
-                  }}
+                  }
                   className="ui-press mt-1 inline-flex h-9 items-center gap-1.5 rounded-xl bg-gold-500 px-3 text-xs font-extrabold text-pitch-950 hover:bg-gold-400 sm:mt-2 cursor-pointer"
                 >
                   <Share2 className="h-3.5 w-3.5" />
-                  <span>Compartilhar artilheiro</span>
+                  <span>Compartilhar Top 3</span>
                 </button>
               )}
             </div>
@@ -467,10 +469,13 @@ export function ScorersAndDisciplineView({
                           type="button"
                           onClick={() =>
                             setShareScorerTarget({
-                              athlete: row.athlete,
-                              team: row.team,
-                              goals: row.goals,
-                              rank: row.rank,
+                              mode: 'single',
+                              entry: {
+                                athlete: row.athlete,
+                                team: row.team,
+                                goals: row.goals,
+                                rank: row.rank,
+                              },
                             })
                           }
                           aria-label={`Compartilhar card de ${formatPersonName(row.athlete.name)}`}
