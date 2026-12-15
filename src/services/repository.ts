@@ -3,11 +3,9 @@ import {
   deleteDoc,
   doc,
   getDocs,
-  onSnapshot,
   setDoc,
   writeBatch,
   type DocumentData,
-  type Unsubscribe,
 } from 'firebase/firestore'
 import { BOLETIM_16_CHAMPIONSHIP_ID, createBoletim16Dataset } from '../data/boletim16'
 import { OFFICIAL_ROSTERS_2026 } from '../data/officialRosters2026'
@@ -22,9 +20,31 @@ import { mergeOfficialIguapeUpdates } from '../utils/rosterMerge'
 import { getFirebaseServices, isFirebaseConfigured } from './firebase'
 
 const LOCAL_STORAGE_KEY = 'lafpe_platform_datasets_v1'
+const LAST_FETCH_TS_KEY = 'lafpe_firestore_last_fetch_v1'
+/** Minimum interval between automatic cloud reads (5 minutes) to protect Firestore quota */
+export const FIRESTORE_CACHE_TTL_MS = 5 * 60 * 1000
+/** Minimum cooldown between manual refresh clicks (15 seconds) */
+export const MANUAL_REFRESH_COOLDOWN_MS = 15 * 1000
 
-let bulkSyncDepth = 0
-let deferredEmitCallback: (() => void) | null = null
+let inFlightFetch: Promise<ChampionshipDataset[] | null> | null = null
+
+export function getLastFirestoreFetchAt(): number {
+  try {
+    const raw = window.localStorage.getItem(LAST_FETCH_TS_KEY)
+    const parsed = raw ? Number.parseInt(raw, 10) : 0
+    return Number.isFinite(parsed) ? parsed : 0
+  } catch {
+    return 0
+  }
+}
+
+export function markFirestoreFetchedNow(): void {
+  try {
+    window.localStorage.setItem(LAST_FETCH_TS_KEY, String(Date.now()))
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export interface SyncDatasetSummary {
   championshipId: string
@@ -203,199 +223,72 @@ export function resetLocalToBoletim16(): ChampionshipDataset[] {
 }
 
 /**
- * Loads all championships and subcollections from Cloud Firestore when configured.
+ * Loads all championships and subcollections from Cloud Firestore on demand using
+ * single-flight deduplication and a 5-minute localStorage TTL cache so page reloads,
+ * PWA resumes, and background tabs never burn Firestore read quota.
  */
-export async function fetchDatasetsFromFirestore(): Promise<ChampionshipDataset[] | null> {
+export async function fetchDatasetsFromFirestore(options?: {
+  force?: boolean
+}): Promise<{ datasets: ChampionshipDataset[] | null; fromCache: boolean }> {
   const { db } = getFirebaseServices()
-  if (!isFirebaseConfigured || !db) return null
+  if (!isFirebaseConfigured || !db) return { datasets: null, fromCache: true }
 
-  const champSnap = await getDocs(collection(db, 'championships'))
-  if (champSnap.empty) return []
-
-  const results: ChampionshipDataset[] = []
-  for (const champDoc of champSnap.docs) {
-    const championship = champDoc.data() as Championship
-    const [teamsSnap, athletesSnap, matchesSnap] = await Promise.all([
-      getDocs(collection(db, 'championships', champDoc.id, 'teams')),
-      getDocs(collection(db, 'championships', champDoc.id, 'athletes')),
-      getDocs(collection(db, 'championships', champDoc.id, 'matches')),
-    ])
-
-    results.push({
-      championship,
-      teams: teamsSnap.docs.map((d) => d.data() as Team),
-      athletes: athletesSnap.docs.map((d) => d.data() as Athlete),
-      matches: matchesSnap.docs.map((d) => d.data() as Match),
-    })
+  const force = Boolean(options?.force)
+  const lastFetch = getLastFirestoreFetchAt()
+  if (!force && lastFetch > 0 && Date.now() - lastFetch < FIRESTORE_CACHE_TTL_MS) {
+    return { datasets: null, fromCache: true }
   }
 
-  return results
-}
-
-/**
- * Subscribes in real time (Firestore `onSnapshot`) to all championships and their
- * `teams`, `athletes`, and `matches` subcollections. Emits only complete datasets
- * once all three subcollections of a championship have delivered their initial state.
- */
-export function subscribeToFirestoreDatasets(
-  onUpdate: (datasets: ChampionshipDataset[]) => void,
-  onError?: (err: Error) => void,
-): Unsubscribe {
-  const { db } = getFirebaseServices()
-  if (!isFirebaseConfigured || !db) {
-    return () => {}
+  if (inFlightFetch) {
+    const shared = await inFlightFetch
+    return { datasets: shared, fromCache: false }
   }
 
-  interface LiveChampEntry {
-    championship: Championship
-    teams: Team[]
-    athletes: Athlete[]
-    matches: Match[]
-    teamsReady: boolean
-    athletesReady: boolean
-    matchesReady: boolean
-    unsubTeams: Unsubscribe
-    unsubAthletes: Unsubscribe
-    unsubMatches: Unsubscribe
-  }
-
-  const entries = new Map<string, LiveChampEntry>()
-  let active = true
-
-  const emitIfReady = () => {
-    if (!active) return
-    // Pause live snapshot emissions while a bulk sync is uploading subcollections,
-    // so an optimistic parent championship write never emits an empty skeleton.
-    if (bulkSyncDepth > 0) {
-      deferredEmitCallback = emitIfReady
-      return
-    }
-    if (entries.size === 0) {
-      onUpdate([])
-      return
+  inFlightFetch = (async () => {
+    const champSnap = await getDocs(collection(db, 'championships'))
+    if (champSnap.empty) {
+      markFirestoreFetchedNow()
+      return []
     }
 
-    const readyList: ChampionshipDataset[] = []
-    for (const entry of entries.values()) {
-      if (entry.teamsReady && entry.athletesReady && entry.matchesReady) {
-        // Guard against half-seeded/optimistic skeletons wiping a populated championship:
-        // if groups declare teams, wait until teams subcollection is actually populated.
-        const expectedTeamsCount = entry.championship.groups.reduce(
-          (acc, g) => acc + (g.teamIds?.length ?? 0),
-          0,
-        )
-        if (expectedTeamsCount > 0 && entry.teams.length === 0) {
-          continue
-        }
-        readyList.push({
-          championship: entry.championship,
-          teams: entry.teams,
-          athletes: entry.athletes,
-          matches: entry.matches,
-        })
-      }
-    }
+    const results: ChampionshipDataset[] = []
+    for (const champDoc of champSnap.docs) {
+      const championship = champDoc.data() as Championship
+      const [teamsSnap, athletesSnap, matchesSnap] = await Promise.all([
+        getDocs(collection(db, 'championships', champDoc.id, 'teams')),
+        getDocs(collection(db, 'championships', champDoc.id, 'athletes')),
+        getDocs(collection(db, 'championships', champDoc.id, 'matches')),
+      ])
 
-    // Only emit when all currently listed championships have loaded valid subcollections
-    if (readyList.length === entries.size) {
-      readyList.sort((a, b) =>
-        b.championship.createdAt.localeCompare(a.championship.createdAt),
+      const expectedTeamsCount = championship.groups.reduce(
+        (acc, g) => acc + (g.teamIds?.length ?? 0),
+        0,
       )
-      onUpdate(readyList)
-    }
-  }
-
-  const handleErr = (err: Error) => {
-    if (!active) return
-    onError?.(err)
-  }
-
-  const unsubRoot = onSnapshot(
-    collection(db, 'championships'),
-    (champSnap) => {
-      if (!active) return
-
-      const currentIds = new Set<string>()
-      for (const champDoc of champSnap.docs) {
-        const champId = champDoc.id
-        const champData = champDoc.data() as Championship
-        currentIds.add(champId)
-
-        const existing = entries.get(champId)
-        if (existing) {
-          existing.championship = champData
-        } else {
-          const entry: LiveChampEntry = {
-            championship: champData,
-            teams: [],
-            athletes: [],
-            matches: [],
-            teamsReady: false,
-            athletesReady: false,
-            matchesReady: false,
-            unsubTeams: () => {},
-            unsubAthletes: () => {},
-            unsubMatches: () => {},
-          }
-
-          entry.unsubTeams = onSnapshot(
-            collection(db, 'championships', champId, 'teams'),
-            (snap) => {
-              entry.teams = snap.docs.map((d) => d.data() as Team)
-              entry.teamsReady = true
-              emitIfReady()
-            },
-            handleErr,
-          )
-
-          entry.unsubAthletes = onSnapshot(
-            collection(db, 'championships', champId, 'athletes'),
-            (snap) => {
-              entry.athletes = snap.docs.map((d) => d.data() as Athlete)
-              entry.athletesReady = true
-              emitIfReady()
-            },
-            handleErr,
-          )
-
-          entry.unsubMatches = onSnapshot(
-            collection(db, 'championships', champId, 'matches'),
-            (snap) => {
-              entry.matches = snap.docs.map((d) => d.data() as Match)
-              entry.matchesReady = true
-              emitIfReady()
-            },
-            handleErr,
-          )
-
-          entries.set(champId, entry)
-        }
+      const teams = teamsSnap.docs.map((d) => d.data() as Team)
+      if (expectedTeamsCount > 0 && teams.length === 0) {
+        continue
       }
 
-      // Clean up listeners for removed championships
-      for (const [id, entry] of entries.entries()) {
-        if (!currentIds.has(id)) {
-          entry.unsubTeams()
-          entry.unsubAthletes()
-          entry.unsubMatches()
-          entries.delete(id)
-        }
-      }
-
-      emitIfReady()
-    },
-    handleErr,
-  )
-
-  return () => {
-    active = false
-    unsubRoot()
-    for (const entry of entries.values()) {
-      entry.unsubTeams()
-      entry.unsubAthletes()
-      entry.unsubMatches()
+      results.push({
+        championship,
+        teams,
+        athletes: athletesSnap.docs.map((d) => d.data() as Athlete),
+        matches: matchesSnap.docs.map((d) => d.data() as Match),
+      })
     }
-    entries.clear()
+
+    results.sort((a, b) =>
+      b.championship.createdAt.localeCompare(a.championship.createdAt),
+    )
+    markFirestoreFetchedNow()
+    return results
+  })()
+
+  try {
+    const datasets = await inFlightFetch
+    return { datasets, fromCache: false }
+  } finally {
+    inFlightFetch = null
   }
 }
 
@@ -420,58 +313,50 @@ export async function syncDatasetToFirestore(
   }
 
   const champId = dataset.championship.id
-  bulkSyncDepth += 1
 
-  try {
-    // 1. Ensure parent championship doc exists first
-    await setDoc(
-      doc(db, 'championships', champId),
-      sanitizeChampionshipForFirestore(dataset.championship),
-      { merge: true },
-    )
+  // 1. Ensure parent championship doc exists first
+  await setDoc(
+    doc(db, 'championships', champId),
+    sanitizeChampionshipForFirestore(dataset.championship),
+    { merge: true },
+  )
 
-    // 2. Write subcollections in rule-safe batches (max 8 docs per batch)
-    const subOps: Array<{ ref: ReturnType<typeof doc>; data: DocumentData }> = [
-      ...dataset.teams.map((t) => ({
-        ref: doc(db, 'championships', champId, 'teams', t.id),
-        data: stripUndefinedDeep(t) as unknown as DocumentData,
-      })),
-      ...dataset.athletes.map((a) => ({
-        ref: doc(db, 'championships', champId, 'athletes', a.id),
-        data: sanitizeAthleteForFirestore(a),
-      })),
-      ...dataset.matches.map((m) => ({
-        ref: doc(db, 'championships', champId, 'matches', m.id),
-        data: sanitizeMatchForFirestore(m),
-      })),
-    ]
+  // 2. Write subcollections in rule-safe batches (max 8 docs per batch)
+  const subOps: Array<{ ref: ReturnType<typeof doc>; data: DocumentData }> = [
+    ...dataset.teams.map((t) => ({
+      ref: doc(db, 'championships', champId, 'teams', t.id),
+      data: stripUndefinedDeep(t) as unknown as DocumentData,
+    })),
+    ...dataset.athletes.map((a) => ({
+      ref: doc(db, 'championships', champId, 'athletes', a.id),
+      data: sanitizeAthleteForFirestore(a),
+    })),
+    ...dataset.matches.map((m) => ({
+      ref: doc(db, 'championships', champId, 'matches', m.id),
+      data: sanitizeMatchForFirestore(m),
+    })),
+  ]
 
-    const CHUNK_SIZE = 8
-    const CONCURRENCY = 4
-    const chunks: Array<typeof subOps> = []
-    for (let i = 0; i < subOps.length; i += CHUNK_SIZE) {
-      chunks.push(subOps.slice(i, i + CHUNK_SIZE))
-    }
-
-    for (let i = 0; i < chunks.length; i += CONCURRENCY) {
-      await Promise.all(
-        chunks.slice(i, i + CONCURRENCY).map(async (chunk) => {
-          const batch = writeBatch(db)
-          for (const op of chunk) {
-            batch.set(op.ref, op.data, { merge: true })
-          }
-          await batch.commit()
-        }),
-      )
-    }
-  } finally {
-    bulkSyncDepth = Math.max(0, bulkSyncDepth - 1)
-    if (bulkSyncDepth === 0 && deferredEmitCallback) {
-      const cb = deferredEmitCallback
-      deferredEmitCallback = null
-      cb()
-    }
+  const CHUNK_SIZE = 8
+  const CONCURRENCY = 4
+  const chunks: Array<typeof subOps> = []
+  for (let i = 0; i < subOps.length; i += CHUNK_SIZE) {
+    chunks.push(subOps.slice(i, i + CHUNK_SIZE))
   }
+
+  for (let i = 0; i < chunks.length; i += CONCURRENCY) {
+    await Promise.all(
+      chunks.slice(i, i + CONCURRENCY).map(async (chunk) => {
+        const batch = writeBatch(db)
+        for (const op of chunk) {
+          batch.set(op.ref, op.data, { merge: true })
+        }
+        await batch.commit()
+      }),
+    )
+  }
+
+  markFirestoreFetchedNow()
 
   return {
     championshipId: champId,

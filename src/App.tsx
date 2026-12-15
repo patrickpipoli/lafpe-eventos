@@ -7,6 +7,7 @@ import {
   Lock,
   LogOut,
   Moon,
+  RefreshCw,
   SlidersHorizontal,
   Sun,
   Trophy,
@@ -41,6 +42,8 @@ function LafpeShell() {
     activeChampionshipId,
     selectChampionship,
     connection,
+    refreshing,
+    refreshFromFirestore,
   } = useChampionship()
   const { user, isAdmin, signOut } = useAuth()
   const { isDark, toggleTheme } = useTheme()
@@ -173,6 +176,20 @@ function LafpeShell() {
                   aria-label="Instalar app da LAFPE"
                 >
                   <Download className="h-4 w-4" />
+                </button>
+              )}
+
+              {/* On-demand Cloud Refresh Button (replaces permanent 24/7 listeners) */}
+              {connection.configured && (
+                <button
+                  type="button"
+                  onClick={() => void refreshFromFirestore()}
+                  disabled={refreshing}
+                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink-muted hover:border-gold-500/60 hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer md:h-10 md:w-10"
+                  title="Atualizar placares e classificação da nuvem"
+                  aria-label="Atualizar dados da nuvem"
+                >
+                  <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-gold-500' : ''}`} />
                 </button>
               )}
 

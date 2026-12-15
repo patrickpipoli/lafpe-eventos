@@ -3,6 +3,8 @@ import { getAuth, type Auth } from 'firebase/auth'
 import {
   getFirestore,
   initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore'
 
@@ -37,7 +39,12 @@ export function getFirebaseServices(): {
   if (!cachedApp) {
     cachedApp = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig)
     try {
-      cachedDb = initializeFirestore(cachedApp, { ignoreUndefinedProperties: true })
+      cachedDb = initializeFirestore(cachedApp, {
+        ignoreUndefinedProperties: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      })
     } catch {
       cachedDb = getFirestore(cachedApp)
     }

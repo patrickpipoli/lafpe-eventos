@@ -14,11 +14,13 @@ import { OFFICIAL_ROSTERS_2026 } from '../data/officialRosters2026'
 import { configuredFirebaseProjectId, isFirebaseConfigured } from '../services/firebase'
 import {
   deleteMatchesBatchFirestore,
+  fetchDatasetsFromFirestore,
   loadLocalDatasets,
+  MANUAL_REFRESH_COOLDOWN_MS,
+  markFirestoreFetchedNow,
   removeAthleteFirestore,
   resetLocalToBoletim16,
   saveLocalDatasets,
-  subscribeToFirestoreDatasets,
   syncDatasetToFirestore,
   upsertAthleteFirestore,
   upsertAthletesBatchFirestore,
@@ -133,7 +135,9 @@ interface ChampionshipContextValue {
     regulation: ChampionshipRegulation,
   ) => void
 
-  // Sync, Official Merge & Reset
+  // Sync, Refresh, Official Merge & Reset
+  refreshing: boolean
+  refreshFromFirestore: () => Promise<void>
   syncActiveToFirestore: () => Promise<void>
   mergeOfficialDataIntoActive: () => Promise<void>
   resetDemoData: () => void
@@ -153,10 +157,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     () => loadLocalDatasets()[0]?.championship.id ?? BOLETIM_16_CHAMPIONSHIP_ID,
   )
   const [toasts, setToasts] = useState<ToastItem[]>([])
-  const [firestoreEmpty, setFirestoreEmpty] = useState(false)
-  const autoSeededRef = useRef(false)
-  const autoHealedStatsRef = useRef(false)
-  const autoMergedCajatiRef = useRef(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const lastManualRefreshRef = useRef(0)
   const [connectionState, setConnection] = useState<Omit<FirebaseConnectionInfo, 'authStatus'>>({
     configured: isFirebaseConfigured,
     projectId: configuredFirebaseProjectId,
@@ -195,57 +197,63 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     saveLocalDatasets(datasets)
   }, [datasets])
 
-  // Real-time Firestore subscription (live scores, goals, cards & rosters without page refresh)
+  // Apply remote Firestore datasets with read-only in-memory safety nets (zero background cloud writes)
+  const applyRemoteDatasets = useCallback((remote: ChampionshipDataset[]) => {
+    if (remote.length === 0) return
+    setDatasets((prev) =>
+      remote.map((r) => {
+        // Extra safety net: never replace a populated local dataset with a 0-team skeleton
+        const localMatch = prev.find((p) => p.championship.id === r.championship.id)
+        if (r.teams.length === 0 && localMatch && localMatch.teams.length > 0) {
+          return localMatch
+        }
+        // Read-only in-memory fallback if cloud Iguape athletes lack Boletim 16 baseline stats
+        if (
+          r.championship.id === BOLETIM_16_CHAMPIONSHIP_ID &&
+          r.athletes.length > 0 &&
+          r.athletes.every((a) => a.baselineGoals === 0)
+        ) {
+          const healed = mergeOfficialIguapeUpdates(
+            r,
+            createBoletim16Dataset(),
+            OFFICIAL_ROSTERS_2026,
+          )
+          return healed.dataset
+        }
+        // Read-only in-memory fallback for Cajati Cinquentão if cloud lacks rosters or has stale data
+        if (isCajatiChampionship(r.championship)) {
+          const hasStrayMangueirao = r.matches.some((m) => /mangueir/i.test(m.venue ?? ''))
+          const hasStaleSemis =
+            !r.matches.some((m) => m.stage === 'quarter_final') &&
+            r.matches.some(
+              (m) =>
+                (m.stage === 'semi_final' || m.stage === 'final') &&
+                m.status === 'scheduled' &&
+                m.events.length === 0,
+            )
+          if (r.athletes.length === 0 || hasStrayMangueirao || hasStaleSemis) {
+            return mergeCajatiOfficialData(r).dataset
+          }
+        }
+        return r
+      }),
+    )
+    setActiveChampionshipId((curr) =>
+      remote.some((d) => d.championship.id === curr) ? curr : remote[0].championship.id,
+    )
+  }, [])
+
+  // On-demand Firestore fetch on mount with 5-minute TTL cache & single-flight protection
+  // (replaces permanent 24/7 onSnapshot listeners that exhausted the 50k/day Spark read quota)
   useEffect(() => {
     if (!isFirebaseConfigured) return
+    let cancelled = false
 
-    const unsubscribe = subscribeToFirestoreDatasets(
-      (remote) => {
-        if (remote.length > 0) {
-          setFirestoreEmpty(false)
-          setDatasets((prev) =>
-            remote.map((r) => {
-              // Extra safety net: never replace a populated local dataset with a 0-team skeleton
-              const localMatch = prev.find((p) => p.championship.id === r.championship.id)
-              if (r.teams.length === 0 && localMatch && localMatch.teams.length > 0) {
-                return localMatch
-              }
-              // Self-heal missing Boletim 16 baseline stats in memory if cloud athletes have 0 goals
-              if (
-                r.championship.id === BOLETIM_16_CHAMPIONSHIP_ID &&
-                r.athletes.length > 0 &&
-                r.athletes.every((a) => a.baselineGoals === 0)
-              ) {
-                const healed = mergeOfficialIguapeUpdates(
-                  r,
-                  createBoletim16Dataset(),
-                  OFFICIAL_ROSTERS_2026,
-                )
-                return healed.dataset
-              }
-              // Self-heal Cajati Cinquentão rosters/boletim/venues/stale-ko in memory
-              if (isCajatiChampionship(r.championship)) {
-                const hasStrayMangueirao = r.matches.some((m) => /mangueir/i.test(m.venue ?? ''))
-                const hasStaleSemis =
-                  !r.matches.some((m) => m.stage === 'quarter_final') &&
-                  r.matches.some(
-                    (m) =>
-                      (m.stage === 'semi_final' || m.stage === 'final') &&
-                      m.status === 'scheduled' &&
-                      m.events.length === 0,
-                  )
-                if (r.athletes.length === 0 || hasStrayMangueirao || hasStaleSemis) {
-                  return mergeCajatiOfficialData(r).dataset
-                }
-              }
-              return r
-            }),
-          )
-          setActiveChampionshipId((curr) =>
-            remote.some((d) => d.championship.id === curr) ? curr : remote[0].championship.id,
-          )
-        } else {
-          setFirestoreEmpty(true)
+    void fetchDatasetsFromFirestore({ force: false })
+      .then(({ datasets: remote }) => {
+        if (cancelled) return
+        if (remote && remote.length > 0) {
+          applyRemoteDatasets(remote)
         }
         setConnection((prev) => ({
           ...prev,
@@ -253,137 +261,64 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           lastSyncAt: new Date().toISOString(),
           lastError: null,
         }))
-      },
-      (err) => {
-        const msg = err.message || 'Falha ao escutar atualizações em tempo real no Firestore.'
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        const msg = friendlyFirestoreError(
+          err,
+          'Falha ao carregar dados do Firestore. Exibindo cópia local em cache.',
+        )
         setConnection((prev) => ({
           ...prev,
           mode: 'local_offline',
           lastError: msg,
         }))
-      },
-    )
+      })
 
     return () => {
-      unsubscribe()
+      cancelled = true
     }
-  }, [])
+  }, [applyRemoteDatasets])
+
+  const refreshFromFirestore = useCallback(async () => {
+    if (!isFirebaseConfigured) return
+    const now = Date.now()
+    if (now - lastManualRefreshRef.current < MANUAL_REFRESH_COOLDOWN_MS) {
+      notify('Dados já atualizados há poucos segundos.', 'info')
+      return
+    }
+    lastManualRefreshRef.current = now
+    setRefreshing(true)
+    try {
+      const { datasets: remote } = await fetchDatasetsFromFirestore({ force: true })
+      if (remote && remote.length > 0) {
+        applyRemoteDatasets(remote)
+      }
+      setConnection((prev) => ({
+        ...prev,
+        mode: 'firestore',
+        lastSyncAt: new Date().toISOString(),
+        lastError: null,
+      }))
+      notify('Placares e classificação atualizados.')
+    } catch (err: unknown) {
+      const msg = friendlyFirestoreError(err, 'Não foi possível atualizar os dados da nuvem.')
+      setConnection((prev) => ({
+        ...prev,
+        mode: 'local_offline',
+        lastError: msg,
+      }))
+      notify(msg, 'error')
+    } finally {
+      setRefreshing(false)
+    }
+  }, [applyRemoteDatasets, notify])
 
   const activeDataset = useMemo(() => {
     return (
       datasets.find((d) => d.championship.id === activeChampionshipId) ?? datasets[0]
     )
   }, [datasets, activeChampionshipId])
-
-  // Silent one-time cloud bootstrap: when an authenticated admin opens the app
-  // and Cloud Firestore has no championships yet, publish the active dataset
-  // automatically so live scores/rosters immediately sync across all devices.
-  useEffect(() => {
-    if (!isFirebaseConfigured || !isAdmin || !firestoreEmpty || autoSeededRef.current) return
-    if (!activeDataset) return
-
-    autoSeededRef.current = true
-    void syncDatasetToFirestore(activeDataset)
-      .then(() => {
-        setFirestoreEmpty(false)
-        setConnection((prev) => ({
-          ...prev,
-          mode: 'firestore',
-          lastSyncAt: new Date().toISOString(),
-          lastError: null,
-        }))
-        notify('Base do campeonato publicada automaticamente na nuvem.', 'success')
-      })
-      .catch((err: unknown) => {
-        autoSeededRef.current = false
-        const msg = friendlyFirestoreError(err, 'Falha ao publicar base na nuvem.')
-        setConnection((prev) => ({ ...prev, lastError: msg }))
-      })
-  }, [activeDataset, firestoreEmpty, isAdmin, notify])
-
-  // One-time cloud stats self-heal: if Firestore Iguape 2026 athletes were uploaded
-  // without Boletim 16 baseline goals/cards/suspensions, persist the restored athletes
-  // cleanly without touching any match edits or duplicating any document IDs.
-  useEffect(() => {
-    if (!isFirebaseConfigured || !isAdmin || firestoreEmpty || autoHealedStatsRef.current) return
-    const iguape = datasets.find((d) => d.championship.id === BOLETIM_16_CHAMPIONSHIP_ID)
-    if (!iguape || iguape.athletes.length === 0) return
-
-    const officialSeed = createBoletim16Dataset()
-    const hasAllBaseline =
-      iguape.athletes.length >= officialSeed.athletes.length &&
-      iguape.athletes.some((a) => a.baselineGoals > 0) &&
-      iguape.athletes.some((a) => a.suspensions.some((s) => s.active))
-
-    // Even if in-memory read-heal already restored them, check if any athlete is missing
-    // from cloud by persisting only when `autoHealedStatsRef` hasn't verified yet
-    // and we detect `ath-off-*` IDs carrying restored Boletim 16 goals (signature of prior empty-baseline upload).
-    const needsCloudAthleteRepair =
-      !hasAllBaseline ||
-      iguape.athletes.some(
-        (a) => a.id.startsWith('ath-off-') && (a.baselineGoals > 0 || a.baselineYellowCards.length > 0),
-      )
-
-    if (!needsCloudAthleteRepair) return
-
-    autoHealedStatsRef.current = true
-    const healed = mergeOfficialIguapeUpdates(iguape, officialSeed, OFFICIAL_ROSTERS_2026)
-    const athletesToWrite = healed.dataset.athletes.filter(
-      (a) =>
-        a.baselineGoals > 0 ||
-        a.baselineYellowCards.length > 0 ||
-        a.baselineRedCards.length > 0 ||
-        a.suspensions.length > 0 ||
-        !a.id.startsWith('ath-off-'),
-    )
-
-    void upsertAthletesBatchFirestore(athletesToWrite)
-      .then(() => {
-        notify('Artilharia, cartões e suspensões do Boletim 16 restaurados na nuvem.', 'success')
-      })
-      .catch(() => {
-        autoHealedStatsRef.current = false
-      })
-  }, [datasets, firestoreEmpty, isAdmin, notify])
-
-  // One-time cloud merge for Copa Cidade de Cajati: when an authenticated admin opens the app,
-  // persist all 12 official rosters + Boletim 02 results without duplicating athletes or overwriting future games.
-  useEffect(() => {
-    if (!isFirebaseConfigured || !isAdmin || firestoreEmpty || autoMergedCajatiRef.current) return
-    const cajati = datasets.find((d) => isCajatiChampionship(d.championship))
-    if (!cajati || cajati.teams.length === 0) return
-
-    const merged = mergeCajatiOfficialData(cajati)
-    const needsSync =
-      merged.changed ||
-      merged.staleKnockoutMatchIds.length > 0 ||
-      cajati.athletes.some((a) => a.id.startsWith('caj-'))
-    if (!needsSync) return
-
-    autoMergedCajatiRef.current = true
-    void upsertAthletesBatchFirestore(merged.dataset.athletes)
-      .then(async () => {
-        if (merged.staleKnockoutMatchIds.length > 0) {
-          await deleteMatchesBatchFirestore(cajati.championship.id, merged.staleKnockoutMatchIds)
-        }
-        const matchesToPersist = merged.dataset.matches.filter(
-          (m) =>
-            m.events.some((e) => e.id.startsWith('caj-ev-')) ||
-            (m.scheduledDate === '2026-12-19' && m.venue === 'Campo do Larry') ||
-            m.updatedAt === '2026-12-15T12:00:00.000Z',
-        )
-        if (matchesToPersist.length > 0) {
-          await upsertMatchesBatchFirestore(matchesToPersist)
-        }
-        await upsertChampionshipFirestore(merged.dataset.championship)
-        setDatasets((prev) =>
-          prev.map((ds) => (ds.championship.id === cajati.championship.id ? merged.dataset : ds)),
-        )
-      })
-      .catch(() => {
-        autoMergedCajatiRef.current = false
-      })
-  }, [datasets, firestoreEmpty, isAdmin])
 
   const mutateDataset = useCallback(
     (championshipId: string, updater: (ds: ChampionshipDataset) => ChampionshipDataset) => {
@@ -392,6 +327,9 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       )
       datasetsRef.current = next
       setDatasets(next)
+      if (isFirebaseConfigured) {
+        markFirestoreFetchedNow()
+      }
     },
     [],
   )
@@ -1220,13 +1158,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       mutateDataset(championshipId, () => nextDataset)
 
       if (isFirebaseConfigured && isAdmin && matchesToPersist.length > 0) {
-        const persistPromise = firestoreEmpty
-          ? syncDatasetToFirestore(nextDataset).then(() => {
-              setFirestoreEmpty(false)
-            })
-          : upsertMatchesBatchFirestore(matchesToPersist)
-
-        void persistPromise.catch((err: unknown) => {
+        void upsertMatchesBatchFirestore(matchesToPersist).catch((err: unknown) => {
           const msg = friendlyFirestoreError(err, 'Erro ao atualizar partida no Firestore.')
           notify(msg, 'error')
         })
@@ -1238,7 +1170,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           : 'Dados da partida atualizados.',
       )
     },
-    [firestoreEmpty, isAdmin, mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const updateChampionshipRegulation = useCallback(
@@ -1475,6 +1407,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       updateMatch,
       saveScoresheet,
       updateChampionshipRegulation,
+      refreshing,
+      refreshFromFirestore,
       syncActiveToFirestore,
       mergeOfficialDataIntoActive,
       resetDemoData,
@@ -1502,6 +1436,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       updateMatch,
       saveScoresheet,
       updateChampionshipRegulation,
+      refreshing,
+      refreshFromFirestore,
       syncActiveToFirestore,
       mergeOfficialDataIntoActive,
       resetDemoData,
