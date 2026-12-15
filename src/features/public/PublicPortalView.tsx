@@ -12,9 +12,12 @@ import {
   ShieldAlert,
   Trophy,
 } from 'lucide-react'
+import { ChampionshipCarousel } from '../../components/ui/ChampionshipCarousel'
 import { FilterChipRail } from '../../components/ui/FilterChipRail'
 import { MatchFixtureCard } from '../../components/ui/MatchFixtureCard'
+import { MatchPhotosModal } from '../../components/ui/MatchPhotosModal'
 import { TeamBadge } from '../../components/ui/TeamBadge'
+import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { ComputedDisciplineRow, Match, Team } from '../../types/domain'
 import { resolveChampionshipLogo } from '../../utils/championshipTheme'
@@ -28,6 +31,7 @@ import {
   getMatchWinnerTeamId,
 } from '../../utils/tournamentEngine'
 import { MatchesAndBracketView } from './MatchesAndBracketView'
+import { MatchPhotosGalleryView } from './MatchPhotosGalleryView'
 import { RegulationView } from './RegulationView'
 import { ScorersAndDisciplineView } from './ScorersAndDisciplineView'
 import { StandingsView } from './StandingsView'
@@ -39,7 +43,7 @@ export interface PublicPortalViewProps {
   onNavigateAdmin: () => void
 }
 
-type PortalTab = 'overview' | 'standings' | 'matches' | 'stats' | 'regulation'
+type PortalTab = 'overview' | 'standings' | 'matches' | 'stats' | 'photos' | 'regulation'
 
 function formatPersonName(name: string): string {
   const lowerWords = new Set(['da', 'de', 'do', 'das', 'dos', 'e'])
@@ -82,11 +86,13 @@ export function PublicPortalView({
   onShareMatch,
   onNavigateAdmin,
 }: PublicPortalViewProps) {
-  const { activeDataset } = useChampionship()
+  const { datasets, activeDataset, activeChampionshipId, selectChampionship } = useChampionship()
+  const { isAdmin } = useAuth()
   const { championship, teams, matches } = activeDataset
 
   const [activeTab, setActiveTab] = useState<PortalTab>('overview')
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null)
+  const [photosMatchId, setPhotosMatchId] = useState<string | null>(null)
 
   const teamMap = useMemo(() => buildTeamMap(teams), [teams])
   const groupNameMap = useMemo(
@@ -281,11 +287,24 @@ export function PublicPortalView({
     { id: 'standings', label: 'Classificação' },
     { id: 'matches', label: 'Jogos & Chaves' },
     { id: 'stats', label: 'Artilharia & Cartões' },
+    { id: 'photos', label: 'Fotos' },
     { id: 'regulation', label: 'Regulamento' },
   ]
 
+  const photosModalMatch = useMemo(
+    () => (photosMatchId ? matches.find((m) => m.id === photosMatchId) ?? null : null),
+    [matches, photosMatchId],
+  )
+
   return (
     <div className="space-y-5">
+      {/* CHAMPIONSHIPS LARGE CARD CAROUSEL */}
+      <ChampionshipCarousel
+        datasets={datasets}
+        activeChampionshipId={activeChampionshipId}
+        onSelectChampionship={selectChampionship}
+      />
+
       {/* STADIUM HEADER BANNER */}
       <header className="stadium-surface relative overflow-hidden rounded-2xl border border-pitch-800/80 text-white shadow-sm">
         <span
@@ -523,7 +542,7 @@ export function PublicPortalView({
 
         <div
           role="tablist"
-          className="hidden grid-cols-5 gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:grid"
+          className="hidden grid-cols-6 gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:grid"
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id
@@ -634,6 +653,8 @@ export function PublicPortalView({
                       suspendedRows={getMatchSuspended(match)}
                       onOpenScoresheet={onOpenScoresheet}
                       onShareMatch={onShareMatch}
+                      onOpenPhotos={(matchId) => setPhotosMatchId(matchId)}
+                      showPhotoActionWhenEmpty={isAdmin}
                       onSelectTeam={setSelectedTeam}
                     />
                   )
@@ -788,12 +809,22 @@ export function PublicPortalView({
         <MatchesAndBracketView
           onOpenScoresheet={onOpenScoresheet}
           onShareMatch={onShareMatch}
+          onOpenPhotos={(matchId) => setPhotosMatchId(matchId)}
+          showPhotoActionWhenEmpty={isAdmin}
           onSelectTeam={setSelectedTeam}
         />
       )}
 
       {activeTab === 'stats' && (
         <ScorersAndDisciplineView onSelectTeam={setSelectedTeam} />
+      )}
+
+      {activeTab === 'photos' && (
+        <MatchPhotosGalleryView
+          dataset={activeDataset}
+          teamMap={teamMap}
+          onOpenMatchPhotos={(matchId) => setPhotosMatchId(matchId)}
+        />
       )}
 
       {activeTab === 'regulation' && (
@@ -804,6 +835,22 @@ export function PublicPortalView({
       <TeamRosterModal
         team={selectedTeam}
         onClose={() => setSelectedTeam(null)}
+      />
+
+      {/* MATCH PHOTOS MODAL */}
+      <MatchPhotosModal
+        match={photosModalMatch}
+        homeTeam={
+          photosModalMatch?.homeTeamId
+            ? teamMap.get(photosModalMatch.homeTeamId) ?? null
+            : null
+        }
+        awayTeam={
+          photosModalMatch?.awayTeamId
+            ? teamMap.get(photosModalMatch.awayTeamId) ?? null
+            : null
+        }
+        onClose={() => setPhotosMatchId(null)}
       />
     </div>
   )

@@ -62,3 +62,58 @@ export async function processLogoFile(file: File, maxSize = 256): Promise<string
     URL.revokeObjectURL(objectUrl)
   }
 }
+
+/**
+ * Compresses a match photo into a lightweight WebP/JPEG data URL (<= ~110 KB)
+ * so multiple photos per match remain safely within Firestore's 1 MiB document limit
+ * and load rapidly on mobile networks.
+ */
+export async function processMatchPhotoFile(file: File, maxSize = 960): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Selecione um arquivo de imagem válido (JPG, PNG ou WebP).')
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('A foto é muito grande (limite de 15 MB por arquivo).')
+  }
+
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Não foi possível ler a foto selecionada.'))
+      el.src = objectUrl
+    })
+
+    const naturalW = img.naturalWidth || maxSize
+    const naturalH = img.naturalHeight || maxSize
+
+    const encodeAt = (edge: number, quality: number): string => {
+      const scale = Math.min(1, edge / Math.max(naturalW, naturalH))
+      const targetW = Math.max(1, Math.round(naturalW * scale))
+      const targetH = Math.max(1, Math.round(naturalH * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = targetW
+      canvas.height = targetH
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Navegador não suporta processamento de imagem.')
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(img, 0, 0, targetW, targetH)
+      const webp = canvas.toDataURL('image/webp', quality)
+      if (webp.startsWith('data:image/webp')) return webp
+      return canvas.toDataURL('image/jpeg', quality)
+    }
+
+    let result = encodeAt(maxSize, 0.76)
+    if (result.length > 135_000) {
+      result = encodeAt(760, 0.68)
+    }
+    if (result.length > 135_000) {
+      result = encodeAt(600, 0.62)
+    }
+    return result
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}

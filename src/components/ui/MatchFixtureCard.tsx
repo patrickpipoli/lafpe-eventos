@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Calendar,
+  Camera,
   ChevronRight,
   ClipboardList,
   Clock,
@@ -25,6 +26,8 @@ export interface MatchFixtureCardProps {
   actionLabel?: string
   onOpenScoresheet: (matchId: string) => void
   onShareMatch?: (matchId: string) => void
+  onOpenPhotos?: (matchId: string) => void
+  showPhotoActionWhenEmpty?: boolean
   onEditMatch?: (match: Match) => void
   onSelectTeam?: (team: Team) => void
 }
@@ -60,9 +63,13 @@ export function MatchFixtureCard({
   actionLabel,
   onOpenScoresheet,
   onShareMatch,
+  onOpenPhotos,
+  showPhotoActionWhenEmpty = false,
   onEditMatch,
   onSelectTeam,
 }: MatchFixtureCardProps) {
+  const photosCount = match.photos?.length ?? 0
+  const showPhotosButton = Boolean(onOpenPhotos && (photosCount > 0 || showPhotoActionWhenEmpty))
   const hasScore = match.homeScore !== null && match.awayScore !== null
   const hasPenalties =
     match.homePenalties !== null &&
@@ -285,29 +292,46 @@ export function MatchFixtureCard({
           )}
         </div>
 
-        {/* Sleek Footer with Share Card + Súmula */}
+        {/* Sleek Footer with Share Card, Photos + Súmula */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-surface/65 px-3.5 py-2.5">
-          {onShareMatch ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onShareMatch(match.id)
-              }}
-              className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-gold-100/90 px-3 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              <span>Compartilhar</span>
-            </button>
-          ) : (
-            <span className="truncate text-[11px] font-medium text-ink-soft">
-              {hasPenalties
-                ? `Pênaltis: ${match.homePenalties} × ${match.awayPenalties}`
-                : awaitingTeams
-                  ? 'Aguardando definição'
-                  : 'Súmula disponível'}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onShareMatch ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onShareMatch(match.id)
+                }}
+                className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-gold-100/90 px-3 text-xs font-extrabold text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Compartilhar</span>
+              </button>
+            ) : (
+              <span className="truncate text-[11px] font-medium text-ink-soft">
+                {hasPenalties
+                  ? `Pênaltis: ${match.homePenalties} × ${match.awayPenalties}`
+                  : awaitingTeams
+                    ? 'Aguardando definição'
+                    : 'Súmula disponível'}
+              </span>
+            )}
+
+            {showPhotosButton && onOpenPhotos && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenPhotos(match.id)
+                }}
+                className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-ink hover:border-gold-500/60 hover:text-gold-800 cursor-pointer"
+                title={photosCount > 0 ? `Ver ${photosCount} foto(s) desta partida` : 'Adicionar fotos desta partida'}
+              >
+                <Camera className="h-3.5 w-3.5 text-gold-800" />
+                <span>{photosCount > 0 ? `Fotos (${photosCount})` : 'Fotos'}</span>
+              </button>
+            )}
+          </div>
 
           {onEditMatch && (
             <button
@@ -452,19 +476,38 @@ export function MatchFixtureCard({
         )}
       </div>
 
-      {/* Optional Schedule/Postponed/Penalties Footnote */}
-      {(match.scheduledDate || match.scheduledTime || hasPenalties || match.status === 'postponed') && (
+      {/* Optional Schedule/Postponed/Penalties/Photos Footnote */}
+      {(match.scheduledDate ||
+        match.scheduledTime ||
+        hasPenalties ||
+        match.status === 'postponed' ||
+        showPhotosButton) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-surface/40 px-3 py-1.5 text-[11px] font-medium text-ink-soft">
           <span className="truncate">
             {match.status === 'postponed'
               ? match.notes || 'Partida adiada — nova data a definir'
               : `${match.scheduledDate ? formatMatchDayLabel(match.scheduledDate) : ''}${match.scheduledTime ? ` · ${match.scheduledTime}` : ''}${match.venue ? ` · ${match.venue}` : ''}`}
           </span>
-          {hasPenalties && (
-            <span className="shrink-0 font-semibold text-gold-800 tabular-nums">
-              Pênaltis {match.homePenalties}–{match.awayPenalties}
-            </span>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {hasPenalties && (
+              <span className="shrink-0 font-semibold text-gold-800 tabular-nums">
+                Pênaltis {match.homePenalties}–{match.awayPenalties}
+              </span>
+            )}
+            {showPhotosButton && onOpenPhotos && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenPhotos(match.id)
+                }}
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-bold text-ink hover:border-gold-500/60 hover:text-gold-800 cursor-pointer"
+              >
+                <Camera className="h-3 w-3 text-gold-800" />
+                <span>{photosCount > 0 ? `Fotos (${photosCount})` : 'Fotos'}</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
     </article>

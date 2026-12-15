@@ -15,6 +15,8 @@ import {
 export interface MatchesAndBracketViewProps {
   onOpenScoresheet: (matchId: string) => void
   onShareMatch?: (matchId: string) => void
+  onOpenPhotos?: (matchId: string) => void
+  showPhotoActionWhenEmpty?: boolean
   onSelectTeam: (team: Team) => void
 }
 
@@ -45,6 +47,8 @@ function sortKnockoutMatches(a: Match, b: Match): number {
 export function MatchesAndBracketView({
   onOpenScoresheet,
   onShareMatch,
+  onOpenPhotos,
+  showPhotoActionWhenEmpty = false,
   onSelectTeam,
 }: MatchesAndBracketViewProps) {
   const { activeDataset } = useChampionship()
@@ -352,6 +356,8 @@ export function MatchesAndBracketView({
                   suspendedRows={getMatchSuspended(match)}
                   onOpenScoresheet={onOpenScoresheet}
                   onShareMatch={onShareMatch}
+                  onOpenPhotos={onOpenPhotos}
+                  showPhotoActionWhenEmpty={showPhotoActionWhenEmpty}
                   onSelectTeam={onSelectTeam}
                 />
               )
@@ -517,6 +523,8 @@ export function MatchesAndBracketView({
                   variant="compact"
                   onOpenScoresheet={onOpenScoresheet}
                   onShareMatch={onShareMatch}
+                  onOpenPhotos={onOpenPhotos}
+                  showPhotoActionWhenEmpty={showPhotoActionWhenEmpty}
                   onSelectTeam={onSelectTeam}
                 />
               )

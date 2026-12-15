@@ -98,6 +98,17 @@ function sanitizeMatchForFirestore(match: Match): DocumentData {
       athleteId: ev.athleteId?.trim() ? ev.athleteId : null,
       notes: ev.notes?.trim() ? ev.notes.trim() : null,
     })),
+    ...(match.photos && match.photos.length > 0
+      ? {
+          photos: match.photos.map((photo) => ({
+            id: photo.id,
+            url: photo.url,
+            caption: photo.caption?.trim() ? photo.caption.trim() : undefined,
+            credit: photo.credit?.trim() ? photo.credit.trim() : undefined,
+            createdAt: photo.createdAt,
+          })),
+        }
+      : { photos: [] }),
   })
   return cleaned as unknown as DocumentData
 }

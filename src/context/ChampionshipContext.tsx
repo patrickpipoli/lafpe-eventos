@@ -42,6 +42,7 @@ import type {
   FirebaseConnectionInfo,
   GroupConfig,
   Match,
+  MatchPhoto,
   MatchStage,
   SaveScoresheetPayload,
   Team,
@@ -125,9 +126,15 @@ interface ChampionshipContextValue {
   ) => void
   removeAthlete: (championshipId: string, athleteId: string) => void
 
-  // Matches & Digital Scoresheet
+  // Matches, Photos & Digital Scoresheet
   createMatch: (input: CreateMatchInput) => Match
   updateMatch: (championshipId: string, matchId: string, patch: UpdateMatchInput) => void
+  addMatchPhoto: (
+    championshipId: string,
+    matchId: string,
+    input: { url: string; caption?: string; credit?: string },
+  ) => MatchPhoto | null
+  removeMatchPhoto: (championshipId: string, matchId: string, photoId: string) => void
   saveScoresheet: (championshipId: string, matchId: string, payload: SaveScoresheetPayload) => void
 
   // Regulation
@@ -154,7 +161,7 @@ function buildMatchesFingerprint(matches: Match[]): string {
   return matches
     .map(
       (m) =>
-        `${m.id}|${m.updatedAt}|${m.status}|${m.homeScore ?? 'n'}:${m.awayScore ?? 'n'}|${m.homePenalties ?? 'n'}:${m.awayPenalties ?? 'n'}|${m.events.length}|${m.scheduledDate ?? ''}|${m.scheduledTime ?? ''}|${m.venue ?? ''}`,
+        `${m.id}|${m.updatedAt}|${m.status}|${m.homeScore ?? 'n'}:${m.awayScore ?? 'n'}|${m.homePenalties ?? 'n'}:${m.awayPenalties ?? 'n'}|${m.events.length}|${m.photos?.length ?? 0}|${m.scheduledDate ?? ''}|${m.scheduledTime ?? ''}|${m.venue ?? ''}`,
     )
     .sort()
     .join(';')
@@ -1295,6 +1302,92 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     [isAdmin, mutateDataset, notify],
   )
 
+  const addMatchPhoto = useCallback(
+    (
+      championshipId: string,
+      matchId: string,
+      input: { url: string; caption?: string; credit?: string },
+    ): MatchPhoto | null => {
+      const cleanUrl = input.url.trim()
+      if (!cleanUrl) return null
+
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      const targetMatch = current?.matches.find((m) => m.id === matchId)
+      if (!current || !targetMatch) return null
+
+      const existingPhotos = targetMatch.photos ?? []
+      const embeddedCount = existingPhotos.filter((p) => p.url.startsWith('data:')).length
+      if (cleanUrl.startsWith('data:') && embeddedCount >= 8) {
+        notify(
+          'Limite de 8 fotos enviadas diretamente nesta partida atingido. Para mais fotos, cole links externos (https://).',
+          'error',
+        )
+        return null
+      }
+
+      const now = new Date().toISOString()
+      const newPhoto: MatchPhoto = {
+        id: makeId('photo'),
+        url: cleanUrl,
+        caption: input.caption?.trim() || undefined,
+        credit: input.credit?.trim() || undefined,
+        createdAt: now,
+      }
+
+      const updatedMatch: Match = {
+        ...targetMatch,
+        photos: [...existingPhotos, newPhoto],
+        updatedAt: now,
+      }
+
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        matches: ds.matches.map((m) => (m.id === matchId ? updatedMatch : m)),
+      }))
+
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertMatchFirestore(updatedMatch).catch((err: unknown) => {
+          const msg = friendlyFirestoreError(err, 'Erro ao salvar foto da partida no Firestore.')
+          notify(msg, 'error')
+        })
+      }
+
+      notify('Foto adicionada à partida com sucesso.')
+      return newPhoto
+    },
+    [isAdmin, mutateDataset, notify],
+  )
+
+  const removeMatchPhoto = useCallback(
+    (championshipId: string, matchId: string, photoId: string) => {
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      const targetMatch = current?.matches.find((m) => m.id === matchId)
+      if (!current || !targetMatch) return
+
+      const now = new Date().toISOString()
+      const updatedMatch: Match = {
+        ...targetMatch,
+        photos: (targetMatch.photos ?? []).filter((p) => p.id !== photoId),
+        updatedAt: now,
+      }
+
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        matches: ds.matches.map((m) => (m.id === matchId ? updatedMatch : m)),
+      }))
+
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertMatchFirestore(updatedMatch).catch((err: unknown) => {
+          const msg = friendlyFirestoreError(err, 'Erro ao remover foto da partida no Firestore.')
+          notify(msg, 'error')
+        })
+      }
+
+      notify('Foto removida da partida.', 'info')
+    },
+    [isAdmin, mutateDataset, notify],
+  )
+
   const updateChampionshipRegulation = useCallback(
     (championshipId: string, regulation: ChampionshipRegulation) => {
       const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
@@ -1527,6 +1620,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       removeAthlete,
       createMatch,
       updateMatch,
+      addMatchPhoto,
+      removeMatchPhoto,
       saveScoresheet,
       updateChampionshipRegulation,
       refreshing,
@@ -1556,6 +1651,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       removeAthlete,
       createMatch,
       updateMatch,
+      addMatchPhoto,
+      removeMatchPhoto,
       saveScoresheet,
       updateChampionshipRegulation,
       refreshing,

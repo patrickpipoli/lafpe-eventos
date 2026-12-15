@@ -161,6 +161,14 @@ export interface MatchEvent {
   createdAt: string
 }
 
+export interface MatchPhoto {
+  id: string
+  url: string
+  caption?: string
+  credit?: string
+  createdAt: string
+}
+
 export interface Match {
   id: string
   championshipId: string
@@ -181,6 +189,7 @@ export interface Match {
   venue: string
   status: MatchStatus
   events: MatchEvent[]
+  photos?: MatchPhoto[]
   notes?: string
   updatedAt: string
 }
