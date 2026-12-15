@@ -96,7 +96,7 @@ export function MatchEditModal({
       awayTeamId: awayTeamId || null,
       scheduledDate: scheduledDate.trim() || null,
       scheduledTime: cleanTime,
-      venue: venue.trim() || match.venue,
+      venue: venue.trim() || 'A definir',
       status,
       homeScore: parsedHome,
       awayScore: parsedAway,
@@ -292,7 +292,7 @@ export function MatchEditModal({
                 type="text"
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
-                placeholder="Estádio Mangueirão"
+                placeholder="Ex.: Campo Municipal / Estádio"
                 className="h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-ink focus:border-pitch-700 focus:outline-none"
               />
             </label>

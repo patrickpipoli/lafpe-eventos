@@ -44,7 +44,7 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
   const [editingMatch, setEditingMatch] = useState<Match | null>(null)
 
   // Knockout generator state
-  const [knockoutVenue, setKnockoutVenue] = useState(championship.city || 'Estádio Mangueirão')
+  const [knockoutVenue, setKnockoutVenue] = useState(championship.city || '')
   const [knockoutStartDate, setKnockoutStartDate] = useState('')
   const [confirmOverwriteKnockout, setConfirmOverwriteKnockout] = useState(false)
 
@@ -56,7 +56,7 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
   const [newAwayTeamId, setNewAwayTeamId] = useState<string>('')
   const [newDate, setNewDate] = useState('')
   const [newTime, setNewTime] = useState('15:00')
-  const [newVenue, setNewVenue] = useState('Estádio Mangueirão')
+  const [newVenue, setNewVenue] = useState(championship.city || '')
   const [newRoundLabel, setNewRoundLabel] = useState('')
 
   const teamMap = useMemo(() => buildTeamMap(teams), [teams])
@@ -235,7 +235,16 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
             </div>
           </div>
           <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-pitch-100 px-3 py-1 text-xs font-bold text-pitch-800 tabular-nums">
-            {totalQualifiedCount} classificado{totalQualifiedCount !== 1 ? 's' : ''} no total
+            {totalQualifiedCount} classificado{totalQualifiedCount !== 1 ? 's' : ''} →{' '}
+            {championship.rules.knockoutStartStage === 'quarter_final' ||
+            ((!championship.rules.knockoutStartStage ||
+              championship.rules.knockoutStartStage === 'auto') &&
+              totalQualifiedCount >= 8)
+              ? 'Quartas de Final'
+              : championship.rules.knockoutStartStage === 'semi_final' ||
+                  totalQualifiedCount >= 4
+                ? 'Semifinais'
+                : 'Final'}
           </span>
         </div>
 
@@ -352,7 +361,7 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
               type="text"
               value={knockoutVenue}
               onChange={(e) => setKnockoutVenue(e.target.value)}
-              placeholder="Ex.: Estádio Mangueirão"
+              placeholder="Ex.: Campo Municipal / Estádio"
               className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:bg-card focus:outline-none"
             />
           </label>
@@ -544,7 +553,7 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
                 type="text"
                 value={newVenue}
                 onChange={(e) => setNewVenue(e.target.value)}
-                placeholder="Estádio Mangueirão"
+                placeholder="Ex.: Campo Municipal / Estádio"
                 className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:bg-card focus:outline-none"
               />
             </label>

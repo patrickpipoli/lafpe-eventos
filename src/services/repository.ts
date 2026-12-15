@@ -572,3 +572,20 @@ export async function upsertMatchesBatchFirestore(matches: Match[]): Promise<voi
     await batch.commit()
   }
 }
+
+export async function deleteMatchesBatchFirestore(
+  championshipId: string,
+  matchIds: string[],
+): Promise<void> {
+  const { db } = getFirebaseServices()
+  if (!isFirebaseConfigured || !db || matchIds.length === 0) return
+
+  const CHUNK_SIZE = 8
+  for (let i = 0; i < matchIds.length; i += CHUNK_SIZE) {
+    const batch = writeBatch(db)
+    for (const id of matchIds.slice(i, i + CHUNK_SIZE)) {
+      batch.delete(doc(db, 'championships', championshipId, 'matches', id))
+    }
+    await batch.commit()
+  }
+}

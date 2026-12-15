@@ -13,6 +13,7 @@ import { isCajatiChampionship, mergeCajatiOfficialData } from '../data/cajatiCin
 import { OFFICIAL_ROSTERS_2026 } from '../data/officialRosters2026'
 import { configuredFirebaseProjectId, isFirebaseConfigured } from '../services/firebase'
 import {
+  deleteMatchesBatchFirestore,
   loadLocalDatasets,
   removeAthleteFirestore,
   resetLocalToBoletim16,
@@ -222,9 +223,20 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
                 )
                 return healed.dataset
               }
-              // Self-heal Cajati Cinquentão rosters/boletim in memory if athletes haven't synced to cloud yet
-              if (isCajatiChampionship(r.championship) && r.athletes.length === 0) {
-                return mergeCajatiOfficialData(r).dataset
+              // Self-heal Cajati Cinquentão rosters/boletim/venues/stale-ko in memory
+              if (isCajatiChampionship(r.championship)) {
+                const hasStrayMangueirao = r.matches.some((m) => /mangueir/i.test(m.venue ?? ''))
+                const hasStaleSemis =
+                  !r.matches.some((m) => m.stage === 'quarter_final') &&
+                  r.matches.some(
+                    (m) =>
+                      (m.stage === 'semi_final' || m.stage === 'final') &&
+                      m.status === 'scheduled' &&
+                      m.events.length === 0,
+                  )
+                if (r.athletes.length === 0 || hasStrayMangueirao || hasStaleSemis) {
+                  return mergeCajatiOfficialData(r).dataset
+                }
               }
               return r
             }),
@@ -342,19 +354,26 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     if (!cajati || cajati.teams.length === 0) return
 
     const merged = mergeCajatiOfficialData(cajati)
-    const needsSync = merged.changed || cajati.athletes.some((a) => a.id.startsWith('caj-'))
+    const needsSync =
+      merged.changed ||
+      merged.staleKnockoutMatchIds.length > 0 ||
+      cajati.athletes.some((a) => a.id.startsWith('caj-'))
     if (!needsSync) return
 
     autoMergedCajatiRef.current = true
     void upsertAthletesBatchFirestore(merged.dataset.athletes)
       .then(async () => {
-        const boletimMatches = merged.dataset.matches.filter(
+        if (merged.staleKnockoutMatchIds.length > 0) {
+          await deleteMatchesBatchFirestore(cajati.championship.id, merged.staleKnockoutMatchIds)
+        }
+        const matchesToPersist = merged.dataset.matches.filter(
           (m) =>
             m.events.some((e) => e.id.startsWith('caj-ev-')) ||
-            (m.scheduledDate === '2026-12-19' && m.venue === 'Campo do Larry'),
+            (m.scheduledDate === '2026-12-19' && m.venue === 'Campo do Larry') ||
+            m.updatedAt === '2026-12-15T12:00:00.000Z',
         )
-        for (const m of boletimMatches) {
-          await upsertMatchFirestore(m)
+        if (matchesToPersist.length > 0) {
+          await upsertMatchesBatchFirestore(matchesToPersist)
         }
         await upsertChampionshipFirestore(merged.dataset.championship)
         setDatasets((prev) =>
@@ -486,6 +505,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             redCardSuspensionGames: 1,
             qualifiersPerGroupDefault: groups[0]?.qualifiersCount ?? 4,
             bestThirdPlaceQualifiers: Math.max(0, input.bestThirdPlaceQualifiers ?? 0),
+            knockoutStartStage: input.knockoutStartStage ?? 'auto',
           },
           groups,
           standingsMode: 'computed',
@@ -780,12 +800,27 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       const now = new Date().toISOString()
       const newMatches: Match[] = []
+      const preferredStart = ds.championship.rules.knockoutStartStage ?? 'auto'
+      const configuredTotalSlots =
+        ds.championship.groups.reduce((acc, g) => acc + g.qualifiersCount, 0) +
+        Math.max(0, ds.championship.rules.bestThirdPlaceQualifiers ?? 0)
 
-      // Quarter-Finals (8+ qualifiers: supports 2 groups 4+4, 3 groups 2+2+2+2 best thirds, 4 groups 2+2+2+2, etc.)
-      const qfPairs = allQualified.length >= 8 ? buildQuarterFinalPairs(ds) : []
-      if (qfPairs.length === 4) {
+      const startAtQuarterFinals =
+        preferredStart === 'quarter_final' ||
+        (preferredStart === 'auto' && (allQualified.length >= 8 || configuredTotalSlots >= 8))
+      const startAtSemiFinals =
+        !startAtQuarterFinals &&
+        (preferredStart === 'semi_final' || (preferredStart === 'auto' && allQualified.length >= 4))
+
+      // Quarter-Finals (8 qualifiers: supports 2 groups 4+4, 3 groups 2+2+2+2 best thirds, 4 groups 2+2+2+2, etc.)
+      if (startAtQuarterFinals) {
+        const qfPairs = buildQuarterFinalPairs(ds)
         const defaultTimes = ['14:00', '16:00', '18:00', '20:00']
-        qfPairs.forEach(([slot, homeId, awayId], idx) => {
+        const slots: Array<'QF1' | 'QF2' | 'QF3' | 'QF4'> = ['QF1', 'QF2', 'QF3', 'QF4']
+        slots.forEach((slot, idx) => {
+          const pair = qfPairs[idx]
+          const homeId = pair ? pair[1] : (allQualified[idx]?.team.id ?? null)
+          const awayId = pair ? pair[2] : (allQualified[7 - idx]?.team.id ?? null)
           newMatches.push({
             id: makeId(`ko-${slot.toLowerCase()}`),
             championshipId,
@@ -794,11 +829,13 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             bracketSlot: slot,
             homeTeamId: homeId,
             awayTeamId: awayId,
+            homePlaceholder: homeId ? undefined : 'A definir',
+            awayPlaceholder: awayId ? undefined : 'A definir',
             homeScore: null,
             awayScore: null,
             scheduledDate: startDate || null,
             scheduledTime: defaultTimes[idx] ?? '15:00',
-            venue: venue || ds.championship.city,
+            venue: venue.trim() || ds.championship.city || 'A definir',
             status: 'scheduled',
             events: [],
             updatedAt: now,
@@ -819,7 +856,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             awayScore: null,
             scheduledDate: null,
             scheduledTime: null,
-            venue: venue || ds.championship.city,
+            venue: venue.trim() || ds.championship.city || 'A definir',
             status: 'scheduled',
             events: [],
             updatedAt: now,
@@ -838,7 +875,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             awayScore: null,
             scheduledDate: null,
             scheduledTime: null,
-            venue: venue || ds.championship.city,
+            venue: venue.trim() || ds.championship.city || 'A definir',
             status: 'scheduled',
             events: [],
             updatedAt: now,
@@ -857,13 +894,13 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             awayScore: null,
             scheduledDate: null,
             scheduledTime: null,
-            venue: venue || ds.championship.city,
+            venue: venue.trim() || ds.championship.city || 'A definir',
             status: 'scheduled',
             events: [],
             updatedAt: now,
           },
         )
-      } else if (allQualified.length >= 4) {
+      } else if (startAtSemiFinals) {
         // Semifinals + Final pairing (1st vs 4th, 2nd vs 3rd or Group A 1st vs Group B 2nd)
         const seeded =
           qualifiedByGroup.length === 2 && qualifiedByGroup[0].length >= 2 && qualifiedByGroup[1].length >= 2
@@ -952,6 +989,10 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         })
       }
 
+      const oldKnockoutIds = ds.matches
+        .filter((m) => m.stage !== 'group_stage')
+        .map((m) => m.id)
+
       const updatedChamp: ChampionshipDataset['championship'] = {
         ...ds.championship,
         status: 'knockout',
@@ -967,8 +1008,16 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       })
 
       if (isFirebaseConfigured && isAdmin) {
-        void upsertChampionshipFirestore(updatedChamp).catch(() => {})
-        void upsertMatchesBatchFirestore(newMatches).catch(() => {})
+        void (async () => {
+          if (oldKnockoutIds.length > 0) {
+            await deleteMatchesBatchFirestore(championshipId, oldKnockoutIds)
+          }
+          await upsertChampionshipFirestore(updatedChamp)
+          await upsertMatchesBatchFirestore(newMatches)
+        })().catch((err: unknown) => {
+          const msg = friendlyFirestoreError(err, 'Erro ao atualizar chaveamento no Firestore.')
+          notify(msg, 'error')
+        })
       }
 
       notify(`Chaveamento do mata-mata gerado com ${newMatches.length} jogo(s).`)
@@ -1059,6 +1108,9 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const createMatch = useCallback(
     (input: CreateMatchInput): Match => {
       const now = new Date().toISOString()
+      const currentChamp = datasetsRef.current.find(
+        (d) => d.championship.id === input.championshipId,
+      )?.championship
       const match: Match = {
         id: makeId('m'),
         championshipId: input.championshipId,
@@ -1071,7 +1123,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         awayScore: null,
         scheduledDate: input.scheduledDate || null,
         scheduledTime: input.scheduledTime || null,
-        venue: input.venue.trim() || 'Estádio Mangueirão',
+        venue: input.venue.trim() || currentChamp?.city || 'A definir',
         status: 'scheduled',
         events: [],
         updatedAt: now,
@@ -1135,7 +1187,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             patch.scheduledDate !== undefined ? patch.scheduledDate || null : m.scheduledDate,
           scheduledTime: normalizedTime,
           venue:
-            patch.venue !== undefined ? patch.venue.trim() || m.venue : m.venue,
+            patch.venue !== undefined ? patch.venue.trim() || 'A definir' : m.venue,
           status: nextStatus,
           homeScore: safeHomeScore,
           awayScore: safeAwayScore,
@@ -1315,14 +1367,21 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       if (isFirebaseConfigured && isAdmin) {
         try {
+          if (merged.staleKnockoutMatchIds.length > 0) {
+            await deleteMatchesBatchFirestore(
+              activeDataset.championship.id,
+              merged.staleKnockoutMatchIds,
+            )
+          }
           await upsertAthletesBatchFirestore(merged.dataset.athletes)
           const boletimMatches = merged.dataset.matches.filter(
             (m) =>
               m.events.some((e) => e.id.startsWith('caj-ev-')) ||
-              (m.scheduledDate === '2026-12-19' && m.venue === 'Campo do Larry'),
+              (m.scheduledDate === '2026-12-19' && m.venue === 'Campo do Larry') ||
+              m.updatedAt === '2026-12-15T12:00:00.000Z',
           )
-          for (const m of boletimMatches) {
-            await upsertMatchFirestore(m)
+          if (boletimMatches.length > 0) {
+            await upsertMatchesBatchFirestore(boletimMatches)
           }
           await upsertChampionshipFirestore(merged.dataset.championship)
           setConnection((prev) => ({

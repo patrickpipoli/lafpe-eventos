@@ -647,6 +647,7 @@ export interface CajatiMergeResult {
   addedAthletes: number
   mergedAthletes: number
   updatedMatches: number
+  staleKnockoutMatchIds: string[]
   changed: boolean
 }
 
@@ -760,38 +761,72 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
   }
 
   // 2. Update ONLY the 4 completed matches + 1 scheduled next match from Boletim 02
+  // Also normalize any stray "Estádio Mangueirão" venue to "Cajati - SP" and detect
+  // stale unplayed semifinal/final docs generated before the 8-team Quarter-Final rule.
   let updatedMatches = 0
-  const nextMatches: Match[] = dataset.matches.map((match) => {
-    if (!match.homeTeamId || !match.awayTeamId) return match
+  const hasQuarterFinals = dataset.matches.some((m) => m.stage === 'quarter_final')
+  const staleKnockoutMatchIds: string[] = []
+
+  const filteredMatches = dataset.matches.filter((match) => {
+    if (
+      !hasQuarterFinals &&
+      (match.stage === 'semi_final' || match.stage === 'final') &&
+      match.status === 'scheduled' &&
+      match.events.length === 0 &&
+      match.homeScore === null &&
+      match.awayScore === null
+    ) {
+      staleKnockoutMatchIds.push(match.id)
+      return false
+    }
+    return true
+  })
+
+  const nextMatches: Match[] = filteredMatches.map((match) => {
+    const cleanedVenue = /mangueir/i.test(match.venue ?? '')
+      ? 'Cajati - SP'
+      : match.venue
+    const venueWasFixed = cleanedVenue !== match.venue
+    const baseMatch = venueWasFixed
+      ? { ...match, venue: cleanedVenue, updatedAt: CAJATI_SYNC_TS }
+      : match
+
+    if (!baseMatch.homeTeamId || !baseMatch.awayTeamId) {
+      if (venueWasFixed) updatedMatches += 1
+      return baseMatch
+    }
 
     const spec = CAJATI_BOLETIM_02_MATCHES.find((s) => {
       const idA = teamIdByKey.get(s.teamAKey)
       const idB = teamIdByKey.get(s.teamBKey)
       if (!idA || !idB) return false
       return (
-        (match.homeTeamId === idA && match.awayTeamId === idB) ||
-        (match.homeTeamId === idB && match.awayTeamId === idA)
+        (baseMatch.homeTeamId === idA && baseMatch.awayTeamId === idB) ||
+        (baseMatch.homeTeamId === idB && baseMatch.awayTeamId === idA)
       )
     })
 
-    if (!spec) return match
+    if (!spec) {
+      if (venueWasFixed) updatedMatches += 1
+      return baseMatch
+    }
 
     const idA = teamIdByKey.get(spec.teamAKey)!
-    const isDirect = match.homeTeamId === idA
+    const isDirect = baseMatch.homeTeamId === idA
 
     if (spec.status === 'scheduled') {
       // Only fill date/time/venue if still empty (never overwrite organizer's custom edits)
-      if (!match.scheduledDate && match.status === 'scheduled') {
+      if ((!baseMatch.scheduledDate || venueWasFixed) && baseMatch.status === 'scheduled') {
         updatedMatches += 1
         return {
-          ...match,
-          scheduledDate: spec.scheduledDate,
-          scheduledTime: spec.scheduledTime ?? match.scheduledTime,
-          venue: spec.venue ?? match.venue,
+          ...baseMatch,
+          scheduledDate: baseMatch.scheduledDate ?? spec.scheduledDate,
+          scheduledTime: baseMatch.scheduledTime ?? spec.scheduledTime ?? null,
+          venue: spec.venue ?? baseMatch.venue,
           updatedAt: CAJATI_SYNC_TS,
         }
       }
-      return match
+      return baseMatch
     }
 
     // Completed match from Boletim 02: update only if not already finished with events
@@ -799,16 +834,17 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
     const targetAwayScore = isDirect ? spec.scoreB : spec.scoreA
 
     if (
-      match.status === 'finished' &&
-      match.homeScore === targetHomeScore &&
-      match.awayScore === targetAwayScore &&
-      match.events.length >= spec.events.length
+      baseMatch.status === 'finished' &&
+      baseMatch.homeScore === targetHomeScore &&
+      baseMatch.awayScore === targetAwayScore &&
+      baseMatch.events.length >= spec.events.length
     ) {
-      return match
+      if (venueWasFixed) updatedMatches += 1
+      return baseMatch
     }
 
-    const existingEventIds = new Set(match.events.map((e) => e.id))
-    const mergedEvents: MatchEvent[] = [...match.events]
+    const existingEventIds = new Set(baseMatch.events.map((e) => e.id))
+    const mergedEvents: MatchEvent[] = [...baseMatch.events]
     for (const evSpec of spec.events) {
       if (existingEventIds.has(evSpec.id)) continue
       const evTeamId = teamIdByKey.get(evSpec.teamKey)
@@ -826,21 +862,28 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
 
     updatedMatches += 1
     return {
-      ...match,
+      ...baseMatch,
       status: 'finished',
       homeScore: targetHomeScore,
       awayScore: targetAwayScore,
-      scheduledDate: match.scheduledDate ?? spec.scheduledDate,
+      scheduledDate: baseMatch.scheduledDate ?? spec.scheduledDate,
       events: mergedEvents,
       updatedAt: CAJATI_SYNC_TS,
     }
   })
 
+  const needsRulesPatch =
+    (dataset.championship.rules.bestThirdPlaceQualifiers ?? 0) !== 2 ||
+    dataset.championship.rules.knockoutStartStage !== 'quarter_final'
+  const needsStatusReset = staleKnockoutMatchIds.length > 0 && dataset.championship.status === 'knockout'
+
   const needsBulletinMeta =
     dataset.championship.bulletinLabel !== CAJATI_BOLETIM_LABEL ||
     dataset.championship.bulletinDate !== CAJATI_BOLETIM_DATE ||
     !dataset.championship.logoUrl ||
-    !dataset.championship.brandColors
+    !dataset.championship.brandColors ||
+    needsRulesPatch ||
+    needsStatusReset
 
   const nextChamp = needsBulletinMeta
     ? {
@@ -849,6 +892,12 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
         bulletinDate: CAJATI_BOLETIM_DATE,
         logoUrl: dataset.championship.logoUrl ?? CAJATI_DEFAULT_LOGO_URL,
         brandColors: dataset.championship.brandColors ?? { ...CAJATI_DEFAULT_BRAND_COLORS },
+        status: needsStatusReset ? ('group_stage' as const) : dataset.championship.status,
+        rules: {
+          ...dataset.championship.rules,
+          bestThirdPlaceQualifiers: dataset.championship.rules.bestThirdPlaceQualifiers ?? 2,
+          knockoutStartStage: dataset.championship.rules.knockoutStartStage ?? 'quarter_final',
+        },
         updatedAt: CAJATI_SYNC_TS,
       }
     : dataset.championship
@@ -858,6 +907,7 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
     mergedAthletes > 0 ||
     updatedMatches > 0 ||
     updatedTeams > 0 ||
+    staleKnockoutMatchIds.length > 0 ||
     needsBulletinMeta
 
   return {
@@ -871,6 +921,7 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
     addedAthletes,
     mergedAthletes,
     updatedMatches,
+    staleKnockoutMatchIds,
     changed,
   }
 }

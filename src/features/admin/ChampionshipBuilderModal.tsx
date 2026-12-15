@@ -14,7 +14,11 @@ import {
 } from 'lucide-react'
 import { useChampionship } from '../../context/ChampionshipContext'
 import { useModalScrollLock } from '../../hooks/useModalScrollLock'
-import type { ChampionshipBrandColors, CreateChampionshipInput } from '../../types/domain'
+import type {
+  ChampionshipBrandColors,
+  CreateChampionshipInput,
+  KnockoutStartStage,
+} from '../../types/domain'
 import { DEFAULT_BRAND_COLORS } from '../../utils/championshipTheme'
 import { makeShortName } from '../../utils/tournamentEngine'
 import { ChampionshipIdentityFields } from './ChampionshipIdentityFields'
@@ -88,6 +92,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [brandColors, setBrandColors] = useState<ChampionshipBrandColors>(DEFAULT_BRAND_COLORS)
   const [bestThirdPlaceQualifiers, setBestThirdPlaceQualifiers] = useState(0)
+  const [knockoutStartStage, setKnockoutStartStage] = useState<KnockoutStartStage>('auto')
   const [groups, setGroups] = useState<DraftGroup[]>(() => createInitialGroups())
   const [error, setError] = useState<string | null>(null)
 
@@ -106,6 +111,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
     setLogoUrl(null)
     setBrandColors(DEFAULT_BRAND_COLORS)
     setBestThirdPlaceQualifiers(0)
+    setKnockoutStartStage('auto')
     setGroups(createInitialGroups())
     setError(null)
   }
@@ -348,6 +354,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
       ...(logoUrl ? { logoUrl } : {}),
       brandColors,
       bestThirdPlaceQualifiers: Math.max(0, Math.min(groups.length, bestThirdPlaceQualifiers)),
+      knockoutStartStage,
       groups: groups.map((grp) => {
         const filledTeams = grp.teams.filter((t) => t.name.trim().length > 0)
         return {
@@ -573,59 +580,80 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
                 const safeBestThird = Math.max(0, Math.min(groups.length, bestThirdPlaceQualifiers))
                 const totalQual = directTotal + safeBestThird
                 return (
-                  <div className="flex flex-col gap-3 rounded-xl border border-gold-500/40 bg-gold-100/50 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-ink">
-                        Vagas extras — Melhores 3º colocados (opcional)
-                      </p>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        Classificados para o mata-mata:{' '}
-                        <strong className="font-bold text-ink">
-                          {directTotal} direto{directTotal !== 1 ? 's' : ''} + {safeBestThird} melhor
-                          {safeBestThird !== 1 ? 'es' : ''} 3º = {totalQual} vaga
-                          {totalQual !== 1 ? 's' : ''}
-                        </strong>{' '}
-                        {totalQual >= 8
-                          ? '(fecha Quartas de Final)'
-                          : totalQual >= 4
-                            ? '(fecha Semifinais)'
-                            : ''}
-                      </p>
+                  <div className="space-y-3 rounded-xl border border-gold-500/40 bg-gold-100/50 p-3.5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold uppercase tracking-wide text-ink">
+                          Vagas extras — Melhores 3º colocados (opcional)
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          Classificados para o mata-mata:{' '}
+                          <strong className="font-bold text-ink">
+                            {directTotal} direto{directTotal !== 1 ? 's' : ''} + {safeBestThird} melhor
+                            {safeBestThird !== 1 ? 'es' : ''} 3º = {totalQual} vaga
+                            {totalQual !== 1 ? 's' : ''}
+                          </strong>{' '}
+                          {knockoutStartStage === 'quarter_final' ||
+                          (knockoutStartStage === 'auto' && totalQual >= 8)
+                            ? '(fecha Quartas de Final)'
+                            : knockoutStartStage === 'semi_final' ||
+                                (knockoutStartStage === 'auto' && totalQual >= 4)
+                              ? '(fecha Semifinais)'
+                              : ''}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setBestThirdPlaceQualifiers(Math.max(0, safeBestThird - 1))}
+                          disabled={safeBestThird <= 0}
+                          aria-label="Diminuir melhores terceiros"
+                          className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <input
+                          type="number"
+                          min={0}
+                          max={groups.length}
+                          value={safeBestThird}
+                          aria-label="Quantidade de melhores terceiros colocados"
+                          onChange={(e) =>
+                            setBestThirdPlaceQualifiers(
+                              Math.max(0, Math.min(groups.length, Number.parseInt(e.target.value, 10) || 0)),
+                            )
+                          }
+                          className="font-score h-10 w-14 rounded-lg border border-border bg-card text-center text-lg font-bold text-ink tabular-nums focus:border-pitch-700 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBestThirdPlaceQualifiers(Math.min(groups.length, safeBestThird + 1))
+                          }
+                          disabled={safeBestThird >= groups.length}
+                          aria-label="Aumentar melhores terceiros"
+                          className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setBestThirdPlaceQualifiers(Math.max(0, safeBestThird - 1))}
-                        disabled={safeBestThird <= 0}
-                        aria-label="Diminuir melhores terceiros"
-                        className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+
+                    <div className="flex flex-col gap-2 border-t border-gold-500/25 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                      <label htmlFor="builder-ko-start" className="text-xs font-bold text-ink">
+                        Fase inicial do mata-mata
+                      </label>
+                      <select
+                        id="builder-ko-start"
+                        value={knockoutStartStage}
+                        onChange={(e) => setKnockoutStartStage(e.target.value as KnockoutStartStage)}
+                        className="select-clean h-10 rounded-lg border border-border bg-card px-3 text-xs font-bold text-ink focus:border-pitch-700 focus:outline-none sm:w-64"
                       >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <input
-                        type="number"
-                        min={0}
-                        max={groups.length}
-                        value={safeBestThird}
-                        aria-label="Quantidade de melhores terceiros colocados"
-                        onChange={(e) =>
-                          setBestThirdPlaceQualifiers(
-                            Math.max(0, Math.min(groups.length, Number.parseInt(e.target.value, 10) || 0)),
-                          )
-                        }
-                        className="font-score h-10 w-14 rounded-lg border border-border bg-card text-center text-lg font-bold text-ink tabular-nums focus:border-pitch-700 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setBestThirdPlaceQualifiers(Math.min(groups.length, safeBestThird + 1))
-                        }
-                        disabled={safeBestThird >= groups.length}
-                        aria-label="Aumentar melhores terceiros"
-                        className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
+                        <option value="auto">Automático (conforme nº de classificados)</option>
+                        <option value="quarter_final">Quartas de Final (8 equipes)</option>
+                        <option value="semi_final">Semifinais (4 equipes)</option>
+                        <option value="final">Final direta (2 equipes)</option>
+                      </select>
                     </div>
                   </div>
                 )

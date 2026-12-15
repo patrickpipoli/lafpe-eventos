@@ -42,6 +42,8 @@ export interface OfficialStandingRow {
   yellowCards: number
 }
 
+export type KnockoutStartStage = 'auto' | 'quarter_final' | 'semi_final' | 'final'
+
 export interface ChampionshipRules {
   pointsWin: number
   pointsDraw: number
@@ -50,6 +52,7 @@ export interface ChampionshipRules {
   redCardSuspensionGames: number
   qualifiersPerGroupDefault: number
   bestThirdPlaceQualifiers?: number
+  knockoutStartStage?: KnockoutStartStage
 }
 
 export interface RegulationArticle {
@@ -233,6 +236,7 @@ export interface CreateChampionshipInput {
   logoUrl?: string
   brandColors?: ChampionshipBrandColors
   bestThirdPlaceQualifiers?: number
+  knockoutStartStage?: KnockoutStartStage
   groups: Array<{
     name: string
     qualifiersCount: number

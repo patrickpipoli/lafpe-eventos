@@ -29,7 +29,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
 import { BOLETIM_16_CHAMPIONSHIP_ID } from '../../data/boletim16'
 import { isCajatiChampionship } from '../../data/cajatiCinquentao2026'
-import type { ChampionshipBrandColors, Team } from '../../types/domain'
+import type { ChampionshipBrandColors, KnockoutStartStage, Team } from '../../types/domain'
 import {
   resolveChampionshipColors,
   resolveChampionshipLogo,
@@ -488,58 +488,85 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
               const bestThirds = Math.max(0, championship.rules.bestThirdPlaceQualifiers ?? 0)
               const maxThirds = Math.max(0, championship.groups.length)
               const totalClassificados = directTotal + bestThirds
+              const startStage = championship.rules.knockoutStartStage ?? 'auto'
               const phaseHint =
-                totalClassificados >= 8
+                startStage === 'quarter_final' || (startStage === 'auto' && totalClassificados >= 8)
                   ? 'Quartas de Final (8 vagas)'
-                  : totalClassificados >= 4
+                  : startStage === 'semi_final' || (startStage === 'auto' && totalClassificados >= 4)
                     ? 'Semifinais (4 vagas)'
                     : 'Final direta'
 
               return (
-                <div className="mt-4 flex flex-col gap-3 rounded-xl border border-gold-500/35 bg-gold-100/45 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold uppercase tracking-wide text-ink">
-                      Vagas extras — Melhores 3º colocados
-                    </p>
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      {directTotal} direto{directTotal !== 1 ? 's' : ''} + {bestThirds} melhor
-                      {bestThirds !== 1 ? 'es' : ''} 3º ={' '}
-                      <strong className="font-bold text-ink">
-                        {totalClassificados} classificado{totalClassificados !== 1 ? 's' : ''}
-                      </strong>{' '}
-                      ({phaseHint})
-                    </p>
+                <div className="mt-4 space-y-3 rounded-xl border border-gold-500/35 bg-gold-100/45 p-3.5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold uppercase tracking-wide text-ink">
+                        Vagas extras — Melhores 3º colocados
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        {directTotal} direto{directTotal !== 1 ? 's' : ''} + {bestThirds} melhor
+                        {bestThirds !== 1 ? 'es' : ''} 3º ={' '}
+                        <strong className="font-bold text-ink">
+                          {totalClassificados} classificado{totalClassificados !== 1 ? 's' : ''}
+                        </strong>{' '}
+                        ({phaseHint})
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateChampionshipRules(championship.id, {
+                            bestThirdPlaceQualifiers: Math.max(0, bestThirds - 1),
+                          })
+                        }
+                        disabled={bestThirds <= 0}
+                        className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                        aria-label="Diminuir vagas de melhores terceiros"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <span className="font-score flex h-10 w-12 items-center justify-center rounded-lg border border-border bg-card text-xl font-bold text-ink tabular-nums">
+                        {bestThirds}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateChampionshipRules(championship.id, {
+                            bestThirdPlaceQualifiers: Math.min(maxThirds, bestThirds + 1),
+                          })
+                        }
+                        disabled={bestThirds >= maxThirds}
+                        className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                        aria-label="Aumentar vagas de melhores terceiros"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
+
+                  <div className="flex flex-col gap-2 border-t border-gold-500/25 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                    <label
+                      htmlFor="admin-ko-start-stage"
+                      className="text-xs font-bold text-ink"
+                    >
+                      Fase inicial do mata-mata
+                    </label>
+                    <select
+                      id="admin-ko-start-stage"
+                      value={startStage}
+                      onChange={(e) =>
                         updateChampionshipRules(championship.id, {
-                          bestThirdPlaceQualifiers: Math.max(0, bestThirds - 1),
+                          knockoutStartStage: e.target.value as KnockoutStartStage,
                         })
                       }
-                      disabled={bestThirds <= 0}
-                      className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
-                      aria-label="Diminuir vagas de melhores terceiros"
+                      className="select-clean h-10 rounded-lg border border-border bg-card px-3 text-xs font-bold text-ink focus:border-pitch-700 focus:outline-none sm:w-64"
                     >
-                      <Minus className="h-4 w-4" />
-                    </button>
-                    <span className="font-score flex h-10 w-12 items-center justify-center rounded-lg border border-border bg-card text-xl font-bold text-ink tabular-nums">
-                      {bestThirds}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateChampionshipRules(championship.id, {
-                          bestThirdPlaceQualifiers: Math.min(maxThirds, bestThirds + 1),
-                        })
-                      }
-                      disabled={bestThirds >= maxThirds}
-                      className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
-                      aria-label="Aumentar vagas de melhores terceiros"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
+                      <option value="auto">Automático (conforme nº de classificados)</option>
+                      <option value="quarter_final">Quartas de Final (8 equipes)</option>
+                      <option value="semi_final">Semifinais (4 equipes)</option>
+                      <option value="final">Final direta (2 equipes)</option>
+                    </select>
                   </div>
                 </div>
               )
@@ -901,7 +928,9 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
       {activeTab === 'rosters' && <RosterManager />}
 
       {/* Tab 3: Jogos & Mata-Mata */}
-      {activeTab === 'matches' && <MatchScheduleManager onOpenScoresheet={onOpenScoresheet} />}
+      {activeTab === 'matches' && (
+        <MatchScheduleManager key={championship.id} onOpenScoresheet={onOpenScoresheet} />
+      )}
 
       {/* Tab 4: Regulamento */}
       {activeTab === 'regulation' && <RegulationEditor key={championship.id} />}
