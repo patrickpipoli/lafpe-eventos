@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { BOLETIM_16_CHAMPIONSHIP_ID, createBoletim16Dataset } from '../data/boletim16'
+import { isCajatiChampionship, mergeCajatiOfficialData } from '../data/cajatiCinquentao2026'
 import { OFFICIAL_ROSTERS_2026 } from '../data/officialRosters2026'
 import { configuredFirebaseProjectId, isFirebaseConfigured } from '../services/firebase'
 import {
@@ -28,6 +29,7 @@ import {
 import { useAuth } from './AuthContext'
 import type {
   Athlete,
+  ChampionshipBrandColors,
   ChampionshipDataset,
   ChampionshipRegulation,
   CreateAthleteInput,
@@ -79,6 +81,10 @@ interface ChampionshipContextValue {
 
   // Championship & Groups
   createChampionship: (input: CreateChampionshipInput) => string
+  updateChampionshipIdentity: (
+    championshipId: string,
+    patch: { logoUrl?: string | null; brandColors?: ChampionshipBrandColors | null },
+  ) => void
   updateGroupConfig: (
     championshipId: string,
     groupId: string,
@@ -86,6 +92,17 @@ interface ChampionshipContextValue {
   ) => void
   addGroupToChampionship: (championshipId: string, name: string, qualifiersCount: number) => void
   addTeamToGroup: (championshipId: string, groupId: string, teamName: string, shortName?: string) => Team
+  updateTeam: (
+    championshipId: string,
+    teamId: string,
+    patch: {
+      name?: string
+      shortName?: string
+      primaryColor?: string
+      accentColor?: string
+      logoUrl?: string | null
+    },
+  ) => void
   generateKnockoutStage: (championshipId: string, venue: string, startDate: string) => void
 
   // Continuous Athlete Registration
@@ -131,6 +148,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const [firestoreEmpty, setFirestoreEmpty] = useState(false)
   const autoSeededRef = useRef(false)
   const autoHealedStatsRef = useRef(false)
+  const autoMergedCajatiRef = useRef(false)
   const [connectionState, setConnection] = useState<Omit<FirebaseConnectionInfo, 'authStatus'>>({
     configured: isFirebaseConfigured,
     projectId: configuredFirebaseProjectId,
@@ -196,6 +214,10 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
                   OFFICIAL_ROSTERS_2026,
                 )
                 return healed.dataset
+              }
+              // Self-heal Cajati Cinquentão rosters/boletim in memory if athletes haven't synced to cloud yet
+              if (isCajatiChampionship(r.championship) && r.athletes.length === 0) {
+                return mergeCajatiOfficialData(r).dataset
               }
               return r
             }),
@@ -305,6 +327,38 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       })
   }, [datasets, firestoreEmpty, isAdmin, notify])
 
+  // One-time cloud merge for Copa Cidade de Cajati: when an authenticated admin opens the app,
+  // persist all 12 official rosters + Boletim 02 results without duplicating athletes or overwriting future games.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isAdmin || firestoreEmpty || autoMergedCajatiRef.current) return
+    const cajati = datasets.find((d) => isCajatiChampionship(d.championship))
+    if (!cajati || cajati.teams.length === 0) return
+
+    const merged = mergeCajatiOfficialData(cajati)
+    const needsSync = merged.changed || cajati.athletes.some((a) => a.id.startsWith('caj-'))
+    if (!needsSync) return
+
+    autoMergedCajatiRef.current = true
+    void upsertAthletesBatchFirestore(merged.dataset.athletes)
+      .then(async () => {
+        const boletimMatches = merged.dataset.matches.filter(
+          (m) =>
+            m.events.some((e) => e.id.startsWith('caj-ev-')) ||
+            (m.scheduledDate === '2026-12-19' && m.venue === 'Campo do Larry'),
+        )
+        for (const m of boletimMatches) {
+          await upsertMatchFirestore(m)
+        }
+        await upsertChampionshipFirestore(merged.dataset.championship)
+        setDatasets((prev) =>
+          prev.map((ds) => (ds.championship.id === cajati.championship.id ? merged.dataset : ds)),
+        )
+      })
+      .catch(() => {
+        autoMergedCajatiRef.current = false
+      })
+  }, [datasets, firestoreEmpty, isAdmin])
+
   const mutateDataset = useCallback(
     (championshipId: string, updater: (ds: ChampionshipDataset) => ChampionshipDataset) => {
       const next = datasetsRef.current.map((ds) =>
@@ -341,6 +395,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             shortName: (tInput.shortName?.trim() || makeShortName(tInput.name)).toUpperCase(),
             primaryColor,
             accentColor,
+            ...(tInput.logoUrl ? { logoUrl: tInput.logoUrl } : {}),
           })
           teamIds.push(teamId)
 
@@ -413,6 +468,8 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
           organizer: input.organizer.trim() || 'LAFPE – Eventos Esportivos',
           contactPhone: input.contactPhone.trim() || '(13) 99772-7919',
           instagramHandle: '@lafpeeventos',
+          ...(input.logoUrl ? { logoUrl: input.logoUrl } : {}),
+          ...(input.brandColors ? { brandColors: input.brandColors } : {}),
           status: 'group_stage',
           rules: {
             pointsWin: 3,
@@ -447,6 +504,49 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       return champId
     },
     [isAdmin, notify],
+  )
+
+  const updateChampionshipIdentity = useCallback(
+    (
+      championshipId: string,
+      patch: { logoUrl?: string | null; brandColors?: ChampionshipBrandColors | null },
+    ) => {
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      if (!current) return
+
+      const nextChamp: ChampionshipDataset['championship'] = {
+        ...current.championship,
+        updatedAt: new Date().toISOString(),
+      }
+      if ('logoUrl' in patch) {
+        if (patch.logoUrl) {
+          nextChamp.logoUrl = patch.logoUrl
+        } else {
+          delete nextChamp.logoUrl
+        }
+      }
+      if ('brandColors' in patch) {
+        if (patch.brandColors) {
+          nextChamp.brandColors = patch.brandColors
+        } else {
+          delete nextChamp.brandColors
+        }
+      }
+
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        championship: nextChamp,
+      }))
+
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertChampionshipFirestore(nextChamp).catch((err: unknown) => {
+          const msg = friendlyFirestoreError(err, 'Erro ao salvar identidade visual no Firestore.')
+          notify(msg, 'error')
+        })
+      }
+      notify('Identidade visual do campeonato atualizada.')
+    },
+    [isAdmin, mutateDataset, notify],
   )
 
   const updateGroupConfig = useCallback(
@@ -573,6 +673,58 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       return newTeam
     },
     [activeDataset.teams.length, isAdmin, mutateDataset, notify],
+  )
+
+  const updateTeam = useCallback(
+    (
+      championshipId: string,
+      teamId: string,
+      patch: {
+        name?: string
+        shortName?: string
+        primaryColor?: string
+        accentColor?: string
+        logoUrl?: string | null
+      },
+    ) => {
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      const existing = current?.teams.find((t) => t.id === teamId)
+      if (!existing) return
+
+      const nextName = patch.name?.trim() ? patch.name.trim().toUpperCase() : existing.name
+      const nextShort = patch.shortName?.trim()
+        ? patch.shortName.trim().toUpperCase().slice(0, 12)
+        : existing.shortName
+
+      const updatedTeam: Team = {
+        ...existing,
+        name: nextName,
+        shortName: nextShort,
+        primaryColor: patch.primaryColor ?? existing.primaryColor,
+        accentColor: patch.accentColor ?? existing.accentColor,
+      }
+      if ('logoUrl' in patch) {
+        if (patch.logoUrl) {
+          updatedTeam.logoUrl = patch.logoUrl
+        } else {
+          delete updatedTeam.logoUrl
+        }
+      }
+
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        teams: ds.teams.map((t) => (t.id === teamId ? updatedTeam : t)),
+      }))
+
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertTeamFirestore(updatedTeam).catch((err: unknown) => {
+          const msg = friendlyFirestoreError(err, 'Erro ao salvar escudo da equipe no Firestore.')
+          notify(msg, 'error')
+        })
+      }
+      notify(`Equipe ${updatedTeam.name} atualizada.`)
+    },
+    [isAdmin, mutateDataset, notify],
   )
 
   const generateKnockoutStage = useCallback(
@@ -1117,9 +1269,49 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
   }, [activeDataset, isAdmin, notify])
 
   const mergeOfficialDataIntoActive = useCallback(async () => {
+    if (isCajatiChampionship(activeDataset.championship)) {
+      const merged = mergeCajatiOfficialData(activeDataset)
+      setDatasets((prev) =>
+        prev.map((ds) =>
+          ds.championship.id === activeDataset.championship.id ? merged.dataset : ds,
+        ),
+      )
+
+      if (isFirebaseConfigured && isAdmin) {
+        try {
+          await upsertAthletesBatchFirestore(merged.dataset.athletes)
+          const boletimMatches = merged.dataset.matches.filter(
+            (m) =>
+              m.events.some((e) => e.id.startsWith('caj-ev-')) ||
+              (m.scheduledDate === '2026-12-19' && m.venue === 'Campo do Larry'),
+          )
+          for (const m of boletimMatches) {
+            await upsertMatchFirestore(m)
+          }
+          await upsertChampionshipFirestore(merged.dataset.championship)
+          setConnection((prev) => ({
+            ...prev,
+            mode: 'firestore',
+            lastSyncAt: new Date().toISOString(),
+            lastError: null,
+          }))
+        } catch (err: unknown) {
+          const msg = friendlyFirestoreError(err, 'Erro ao gravar mesclagem de Cajati no Firestore.')
+          setConnection((prev) => ({ ...prev, lastError: msg }))
+          notify(msg, 'error')
+          return
+        }
+      }
+
+      notify(
+        `Copa Cajati mesclada sem duplicar: ${merged.addedAthletes} atleta(s) novo(s), ${merged.mergedAthletes} atualizado(s) e ${merged.updatedMatches} jogo(s) do Boletim 02 atualizado(s).`,
+      )
+      return
+    }
+
     if (activeDataset.championship.id !== BOLETIM_16_CHAMPIONSHIP_ID) {
       notify(
-        'A mesclagem dos elencos oficiais dos PDFs aplica-se ao Campeonato Iguapense 2026.',
+        'A mesclagem dos elencos oficiais aplica-se ao Campeonato Iguapense 2026 e à Copa Cidade de Cajati.',
         'info',
       )
       return
@@ -1174,9 +1366,11 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       dismissToast,
       notify,
       createChampionship,
+      updateChampionshipIdentity,
       updateGroupConfig,
       addGroupToChampionship,
       addTeamToGroup,
+      updateTeam,
       generateKnockoutStage,
       addAthlete,
       updateAthlete,
@@ -1198,9 +1392,11 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       dismissToast,
       notify,
       createChampionship,
+      updateChampionshipIdentity,
       updateGroupConfig,
       addGroupToChampionship,
       addTeamToGroup,
+      updateTeam,
       generateKnockoutStage,
       addAthlete,
       updateAthlete,

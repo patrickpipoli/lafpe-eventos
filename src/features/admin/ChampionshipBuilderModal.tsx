@@ -11,8 +11,10 @@ import {
   X,
 } from 'lucide-react'
 import { useChampionship } from '../../context/ChampionshipContext'
-import type { CreateChampionshipInput } from '../../types/domain'
+import type { ChampionshipBrandColors, CreateChampionshipInput } from '../../types/domain'
+import { DEFAULT_BRAND_COLORS } from '../../utils/championshipTheme'
 import { makeShortName } from '../../utils/tournamentEngine'
+import { ChampionshipIdentityFields } from './ChampionshipIdentityFields'
 
 interface ChampionshipBuilderModalProps {
   open: boolean
@@ -80,6 +82,8 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
   const [realization, setRealization] = useState('Prefeitura Municipal')
   const [organizer, setOrganizer] = useState('LAFPE – Eventos Esportivos')
   const [contactPhone, setContactPhone] = useState('(13) 99772-7919')
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [brandColors, setBrandColors] = useState<ChampionshipBrandColors>(DEFAULT_BRAND_COLORS)
   const [groups, setGroups] = useState<DraftGroup[]>(() => createInitialGroups())
   const [error, setError] = useState<string | null>(null)
 
@@ -102,6 +106,8 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
     setRealization('Prefeitura Municipal')
     setOrganizer('LAFPE – Eventos Esportivos')
     setContactPhone('(13) 99772-7919')
+    setLogoUrl(null)
+    setBrandColors(DEFAULT_BRAND_COLORS)
     setGroups(createInitialGroups())
     setError(null)
   }
@@ -341,6 +347,8 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
       realization: realization.trim() || 'Prefeitura Municipal',
       organizer: organizer.trim() || 'LAFPE – Eventos Esportivos',
       contactPhone: contactPhone.trim() || '(13) 99772-7919',
+      ...(logoUrl ? { logoUrl } : {}),
+      brandColors,
       groups: groups.map((grp) => {
         const filledTeams = grp.teams.filter((t) => t.name.trim().length > 0)
         return {
@@ -521,6 +529,21 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
                   />
                 </label>
               </div>
+            </section>
+
+            {/* Section 1B: Identidade Visual */}
+            <section className="rounded-xl border border-border bg-card p-4">
+              <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-pitch-800">
+                Identidade visual (logo e 3 cores)
+              </h3>
+              <ChampionshipIdentityFields
+                championshipName={name}
+                logoUrl={logoUrl}
+                colors={brandColors}
+                onChangeLogo={setLogoUrl}
+                onChangeColors={setBrandColors}
+                compact
+              />
             </section>
 
             {/* Section 2: Free Groups Builder */}

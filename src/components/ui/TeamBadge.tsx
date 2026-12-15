@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import type { Team } from '../../types/domain'
 
 interface TeamBadgeProps {
-  team: Pick<Team, 'name' | 'shortName' | 'primaryColor' | 'accentColor'>
+  team: Pick<Team, 'name' | 'shortName' | 'primaryColor' | 'accentColor' | 'logoUrl'>
   size?: 'xs' | 'sm' | 'md' | 'lg'
 }
 
@@ -13,6 +14,27 @@ const SIZE_CLASSES: Record<NonNullable<TeamBadgeProps['size']>, string> = {
 }
 
 export function TeamBadge({ team, size = 'sm' }: TeamBadgeProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const logoSrc = team.logoUrl?.trim() || null
+  const showImage = Boolean(logoSrc && failedSrc !== logoSrc)
+
+  if (showImage && logoSrc) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-white p-0.5 shadow-xs ring-1 ring-black/10 ${SIZE_CLASSES[size]}`}
+        title={team.name}
+      >
+        <img
+          src={logoSrc}
+          alt={team.name}
+          onError={() => setFailedSrc(logoSrc)}
+          className="h-full w-full object-contain"
+          loading="lazy"
+        />
+      </span>
+    )
+  }
+
   return (
     <span
       className={`inline-flex shrink-0 items-center justify-center font-score font-bold tracking-wide text-white shadow-xs ring-1 ring-black/10 ${SIZE_CLASSES[size]}`}

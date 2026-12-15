@@ -1,4 +1,9 @@
 import type { Championship, Match, Team } from '../types/domain'
+import {
+  getContrastTextColor,
+  resolveChampionshipColors,
+  resolveChampionshipLogo,
+} from './championshipTheme'
 import { formatMatchDayLabel, formatShortBrDate } from './tournamentEngine'
 
 export type ShareCardFormat = 'feed' | 'story'
@@ -147,10 +152,13 @@ export async function renderMatchCardPng({
     }
   }
 
-  const showIguapeCrest = isIguapeChampionship(championship)
-  const [lafpeImg, iguapeImg] = await Promise.all([
+  const brandColors = resolveChampionshipColors(championship)
+  const champLogoSrc = resolveChampionshipLogo(championship)
+  const [lafpeImg, champLogoImg, homeLogoImg, awayLogoImg] = await Promise.all([
     loadImage('/lafpe-logo.png'),
-    showIguapeCrest ? loadImage('/iguape-brasao.png') : Promise.resolve(null),
+    champLogoSrc ? loadImage(champLogoSrc) : Promise.resolve(null),
+    homeTeam?.logoUrl ? loadImage(homeTeam.logoUrl) : Promise.resolve(null),
+    awayTeam?.logoUrl ? loadImage(awayTeam.logoUrl) : Promise.resolve(null),
   ])
 
   const canvas = document.createElement('canvas')
@@ -161,13 +169,20 @@ export async function renderMatchCardPng({
     throw new Error('Não foi possível inicializar o gerador de imagem.')
   }
 
-  // 1. Background — LAFPE Deep Jet Black + subtle diagonal gold glow + stadium stripes
-  ctx.fillStyle = '#0A0B0D'
+  // 1. Background — Championship primary/secondary gradient + stadium stripes
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H)
+  bgGrad.addColorStop(0, brandColors.primary)
+  bgGrad.addColorStop(1, brandColors.secondary)
+  ctx.fillStyle = bgGrad
+  ctx.fillRect(0, 0, W, H)
+
+  // Subtle dark scrim so white typography always stays crisp
+  ctx.fillStyle = 'rgba(10, 11, 13, 0.42)'
   ctx.fillRect(0, 0, W, H)
 
   const glow = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, W * 0.72)
-  glow.addColorStop(0, 'rgba(245, 196, 0, 0.16)')
-  glow.addColorStop(0.55, 'rgba(245, 196, 0, 0.04)')
+  glow.addColorStop(0, `${brandColors.accent}2B`)
+  glow.addColorStop(0.55, `${brandColors.accent}0A`)
   glow.addColorStop(1, 'rgba(10, 11, 13, 0)')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, W, H)
@@ -181,7 +196,7 @@ export async function renderMatchCardPng({
   // Subtle geometric center pitch ring behind scoreboard
   const ringY = isStory ? 960 : 695
   ctx.save()
-  ctx.strokeStyle = 'rgba(245, 196, 0, 0.12)'
+  ctx.strokeStyle = `${brandColors.accent}22`
   ctx.lineWidth = 3
   ctx.beginPath()
   ctx.arc(W / 2, ringY, 215, 0, Math.PI * 2)
@@ -192,25 +207,26 @@ export async function renderMatchCardPng({
   ctx.stroke()
   ctx.restore()
 
-  // Outer gold frame accent
-  ctx.fillStyle = '#F5C400'
+  // Outer accent frame
+  ctx.fillStyle = brandColors.accent
   ctx.fillRect(0, 0, W, 16)
   ctx.fillRect(0, H - 16, W, 16)
 
-  ctx.strokeStyle = 'rgba(245, 196, 0, 0.24)'
+  ctx.strokeStyle = `${brandColors.accent}44`
   ctx.lineWidth = 2
   drawRoundedRect(ctx, 36, 44, W - 72, H - 88, 36)
   ctx.stroke()
 
-  // 2. Top Institutional Header (Brasão de Iguape + Title + LAFPE Logo)
+  // 2. Top Institutional Header (Championship Logo + Title + LAFPE Logo)
   const headerY = isStory ? 130 : 88
   const logoSize = isStory ? 140 : 124
 
-  if (iguapeImg) {
-    const ratio = iguapeImg.width / iguapeImg.height
+  if (champLogoImg) {
+    const ratio = champLogoImg.width / champLogoImg.height
     const drawH = logoSize
-    const drawW = drawH * ratio
-    ctx.drawImage(iguapeImg, 84, headerY, drawW, drawH)
+    const drawW = Math.min(logoSize * 1.25, drawH * ratio)
+    const finalH = drawW / ratio
+    ctx.drawImage(champLogoImg, 84, headerY + (logoSize - finalH) / 2, drawW, finalH)
   }
 
   if (lafpeImg) {
@@ -222,7 +238,7 @@ export async function renderMatchCardPng({
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
-  ctx.fillStyle = '#F5C400'
+  ctx.fillStyle = brandColors.accent
   ctx.font = '800 22px "Sora", "Manrope", sans-serif'
   ctx.fillText('LAFPE • EVENTOS ESPORTIVOS', W / 2, headerY + 12)
 
@@ -241,7 +257,7 @@ export async function renderMatchCardPng({
     headerY + 52 + champLines.length * 38 + 6,
   )
 
-  // 3. Stage Gold Pill Badge
+  // 3. Stage Accent Pill Badge
   const pillY = isStory ? 390 : 285
   const badgeText = (
     match.bracketSlot
@@ -253,11 +269,11 @@ export async function renderMatchCardPng({
   const pillH = 64
   const pillX = (W - pillW) / 2
 
-  ctx.fillStyle = '#F5C400'
+  ctx.fillStyle = brandColors.accent
   drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 999)
   ctx.fill()
 
-  ctx.fillStyle = '#0A0B0D'
+  ctx.fillStyle = getContrastTextColor(brandColors.accent)
   ctx.textBaseline = 'middle'
   ctx.fillText(badgeText, W / 2, pillY + pillH / 2 + 1)
 
@@ -296,41 +312,71 @@ export async function renderMatchCardPng({
     team: Team | null | undefined,
     placeholder: string | undefined,
     cx: number,
+    logoImg: HTMLImageElement | null,
   ) => {
     const shieldSize = isStory ? 190 : 168
     const sx = cx - shieldSize / 2
     const sy = centerY - shieldSize / 2 - 48
 
-    // Shadow glow
-    ctx.save()
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
-    ctx.shadowBlur = 24
-    ctx.shadowOffsetY = 12
-    ctx.fillStyle = team?.primaryColor ?? '#262932'
-    drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
-    ctx.fill()
-    ctx.restore()
+    if (logoImg) {
+      ctx.save()
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
+      ctx.shadowBlur = 24
+      ctx.shadowOffsetY = 12
+      ctx.fillStyle = '#FFFFFF'
+      drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
+      ctx.fill()
+      ctx.restore()
 
-    // Bottom accent stripe inside badge
-    ctx.save()
-    drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
-    ctx.clip()
-    ctx.fillStyle = team?.accentColor ?? '#F5C400'
-    ctx.fillRect(sx, sy + shieldSize - 16, shieldSize, 16)
-    ctx.restore()
+      const pad = 16
+      const avail = shieldSize - pad * 2
+      const ratio = logoImg.width / logoImg.height
+      const drawW = ratio >= 1 ? avail : avail * ratio
+      const drawH = ratio >= 1 ? avail / ratio : avail
+      ctx.drawImage(
+        logoImg,
+        sx + (shieldSize - drawW) / 2,
+        sy + (shieldSize - drawH) / 2,
+        drawW,
+        drawH,
+      )
 
-    // Crisp gold-tinted outline
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
-    ctx.lineWidth = 3
-    drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
-    ctx.stroke()
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+      ctx.lineWidth = 3
+      drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
+      ctx.stroke()
+    } else {
+      // Shadow glow
+      ctx.save()
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
+      ctx.shadowBlur = 24
+      ctx.shadowOffsetY = 12
+      ctx.fillStyle = team?.primaryColor ?? '#262932'
+      drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
+      ctx.fill()
+      ctx.restore()
 
-    // Short name
-    ctx.fillStyle = '#FFFFFF'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = `800 ${isStory ? 66 : 58}px "Barlow Condensed", "Sora", sans-serif`
-    ctx.fillText(team?.shortName ?? '?', cx, sy + shieldSize / 2 - 4)
+      // Bottom accent stripe inside badge
+      ctx.save()
+      drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
+      ctx.clip()
+      ctx.fillStyle = team?.accentColor ?? '#F5C400'
+      ctx.fillRect(sx, sy + shieldSize - 16, shieldSize, 16)
+      ctx.restore()
+
+      // Crisp gold-tinted outline
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
+      ctx.lineWidth = 3
+      drawRoundedRect(ctx, sx, sy, shieldSize, shieldSize, 32)
+      ctx.stroke()
+
+      // Short name
+      ctx.fillStyle = '#FFFFFF'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = `800 ${isStory ? 66 : 58}px "Barlow Condensed", "Sora", sans-serif`
+      ctx.fillText(team?.shortName ?? '?', cx, sy + shieldSize / 2 - 4)
+    }
 
     // Full team name underneath (auto-wrapped cleanly up to 2 lines)
     const label = (team?.name ?? placeholder ?? 'A DEFINIR').toUpperCase()
@@ -343,8 +389,8 @@ export async function renderMatchCardPng({
     })
   }
 
-  drawClubCrest(homeTeam, match.homePlaceholder, leftCenterX)
-  drawClubCrest(awayTeam, match.awayPlaceholder, rightCenterX)
+  drawClubCrest(homeTeam, match.homePlaceholder, leftCenterX, homeLogoImg)
+  drawClubCrest(awayTeam, match.awayPlaceholder, rightCenterX, awayLogoImg)
 
   // Center VS or Score Pill
   const hasScore = match.homeScore !== null && match.awayScore !== null

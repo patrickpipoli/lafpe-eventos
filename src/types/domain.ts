@@ -67,6 +67,12 @@ export interface ChampionshipRegulation {
   disciplineSummary?: string
 }
 
+export interface ChampionshipBrandColors {
+  primary: string
+  secondary: string
+  accent: string
+}
+
 export interface Championship {
   id: string
   name: string
@@ -77,6 +83,8 @@ export interface Championship {
   organizer: string
   contactPhone: string
   instagramHandle: string
+  logoUrl?: string
+  brandColors?: ChampionshipBrandColors
   bulletinLabel?: string
   bulletinDate?: string
   status: ChampionshipStatus
@@ -98,6 +106,7 @@ export interface Team {
   shortName: string
   primaryColor: string
   accentColor: string
+  logoUrl?: string
 }
 
 export interface BaselineCardEntry {
@@ -212,12 +221,15 @@ export interface CreateChampionshipInput {
   realization: string
   organizer: string
   contactPhone: string
+  logoUrl?: string
+  brandColors?: ChampionshipBrandColors
   groups: Array<{
     name: string
     qualifiersCount: number
     teams: Array<{
       name: string
       shortName?: string
+      logoUrl?: string
       initialAthletes?: Array<{ name: string; shirtNumber?: number; position?: string }>
     }>
   }>

@@ -127,18 +127,48 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* LAFPE Official Broadcast Black & Gold Surface */
+:root {
+  --champ-primary: #0a0b0d;
+  --champ-secondary: #1d2027;
+  --champ-accent: #f5c400;
+  --champ-on-primary: #ffffff;
+  --champ-on-accent: #0a0b0d;
+  --champ-banner-start: #0a0b0d;
+  --champ-banner-end: #1d2027;
+  --champ-accent-soft: rgba(245, 196, 0, 0.16);
+  --champ-accent-border: rgba(245, 196, 0, 0.42);
+  --champ-primary-soft: rgba(10, 11, 13, 0.12);
+}
+
+/* Dynamic Championship Broadcast Surface (defaults to LAFPE Black & Gold) */
 .stadium-surface {
-  background-color: #0a0b0d;
+  background-color: var(--champ-banner-start, #0a0b0d);
   background-image:
-    linear-gradient(135deg, rgba(245, 196, 0, 0.08) 0%, transparent 45%),
+    linear-gradient(135deg, var(--champ-accent-soft, rgba(245, 196, 0, 0.1)) 0%, transparent 48%),
+    linear-gradient(180deg, var(--champ-banner-start, #0a0b0d) 0%, var(--champ-banner-end, #1d2027) 100%),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.022) 0px,
-      rgba(255, 255, 255, 0.022) 44px,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 44px,
       transparent 44px,
       transparent 88px
     );
+  background-blend-mode: screen, normal, normal;
+}
+
+.champ-accent-bar {
+  background-color: var(--champ-accent, #f5c400);
+}
+
+.champ-accent-pill {
+  background-color: var(--champ-accent, #f5c400);
+  color: var(--champ-on-accent, #0a0b0d);
+}
+
+.champ-accent-badge {
+  background-color: var(--champ-accent-soft, rgba(245, 196, 0, 0.16));
+  border-color: var(--champ-accent-border, rgba(245, 196, 0, 0.42));
+  color: var(--champ-accent, #f5c400);
 }
 
 /* Dark mode background-only soft tints (keeps text-pitch-100 / text-gold-100 crisp & bright!) */

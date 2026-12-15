@@ -17,7 +17,7 @@ import { MatchFixtureCard } from '../../components/ui/MatchFixtureCard'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { ComputedDisciplineRow, Match, Team } from '../../types/domain'
-import { isIguapeChampionship } from '../../utils/matchCardCanvas'
+import { resolveChampionshipLogo } from '../../utils/championshipTheme'
 import {
   buildTeamMap,
   computeDiscipline,
@@ -290,7 +290,7 @@ export function PublicPortalView({
       <header className="stadium-surface relative overflow-hidden rounded-2xl border border-pitch-800/80 text-white shadow-sm">
         <span
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-1 bg-gold-500"
+          className="champ-accent-bar absolute inset-x-0 top-0 h-1"
         />
         {/* Subtle geometric pitch lines accent */}
         <svg
@@ -349,15 +349,19 @@ export function PublicPortalView({
           {/* Left: Championship title, City Crest & LAFPE institutional metadata */}
           <div className="space-y-3.5 lg:col-span-7">
             <div className="flex items-center gap-3">
-              {isIguapeChampionship(championship) && (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-gold-500/35 bg-white/95 p-1.5 shadow-sm sm:h-16 sm:w-16">
-                  <img
-                    src="/iguape-brasao.png"
-                    alt="Brasão oficial de Iguape — SP"
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              )}
+              {(() => {
+                const champLogo = resolveChampionshipLogo(championship)
+                if (!champLogo) return null
+                return (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/95 p-1.5 shadow-sm sm:h-16 sm:w-16">
+                    <img
+                      src={champLogo}
+                      alt={`Logo oficial — ${championship.shortName}`}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                )
+              })()}
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-pitch-900/90 p-1.5 shadow-sm sm:h-16 sm:w-16">
                 <img
                   src="/lafpe-logo.png"

@@ -7,6 +7,7 @@ import {
   Plus,
   Search,
   Settings2,
+  Shield,
   ShieldAlert,
   Trash2,
   UserPlus,
@@ -16,12 +17,13 @@ import {
 import { FilterChipRail, type FilterChipOption } from '../../components/ui/FilterChipRail'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
-import type { Athlete, MemberRole, RegistrationSource } from '../../types/domain'
+import type { Athlete, MemberRole, RegistrationSource, Team } from '../../types/domain'
 import {
   buildTeamMap,
   computeDiscipline,
   computeTopScorers,
 } from '../../utils/tournamentEngine'
+import { TeamEditModal } from './TeamEditModal'
 
 type RosterFilter = 'all' | 'athlete' | 'staff' | 'suspended'
 
@@ -74,6 +76,7 @@ export function RosterManager() {
 
   // Inline delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [editingTeamModal, setEditingTeamModal] = useState<Team | null>(null)
 
   // Group rules & new team panel
   const [showGroupTools, setShowGroupTools] = useState(false)
@@ -467,18 +470,34 @@ export function RosterManager() {
 
       {/* Inline Quick-Add Form */}
       <section className="overflow-hidden rounded-2xl border border-pitch-700/25 bg-pitch-50/70 p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pitch-900 text-white">
-            <UserPlus className="h-4 w-4" />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {selectedTeamObj ? (
+              <TeamBadge team={selectedTeamObj} size="md" />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pitch-900 text-white">
+                <UserPlus className="h-4 w-4" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-bold text-ink">
+                Inscrição rápida{selectedTeamObj ? ` — ${selectedTeamObj.name}` : ''}
+              </h3>
+              <p className="text-[11px] text-ink-muted">
+                O inscrito fica disponível na hora para a súmula digital e artilharia.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold text-ink">
-              Inscrição rápida{selectedTeamObj ? ` — ${selectedTeamObj.name}` : ''}
-            </h3>
-            <p className="text-[11px] text-ink-muted">
-              O inscrito fica disponível na hora para a súmula digital e artilharia.
-            </p>
-          </div>
+          {selectedTeamObj && (
+            <button
+              type="button"
+              onClick={() => setEditingTeamModal(selectedTeamObj)}
+              className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-ink hover:border-pitch-700 cursor-pointer"
+            >
+              <Shield className="h-3.5 w-3.5 text-pitch-800 dark:text-gold-400" />
+              <span>Editar escudo</span>
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleQuickAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -839,6 +858,8 @@ export function RosterManager() {
           )}
         </div>
       </section>
+
+      <TeamEditModal team={editingTeamModal} onClose={() => setEditingTeamModal(null)} />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
   ClipboardCheck,
@@ -23,6 +23,7 @@ import { PublicPortalView } from './features/public/PublicPortalView'
 import { DigitalScoresheetModal } from './features/scoresheet/DigitalScoresheetModal'
 import { ScoresheetHubView } from './features/scoresheet/ScoresheetHubView'
 import { isFirebaseConfigured } from './services/firebase'
+import { applyChampionshipThemeVars } from './utils/championshipTheme'
 
 type AppSection = 'public' | 'scoresheet' | 'admin'
 
@@ -48,6 +49,10 @@ function LafpeShell() {
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null)
   const [shareMatchId, setShareMatchId] = useState<string | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    applyChampionshipThemeVars(activeDataset.championship)
+  }, [activeDataset.championship])
 
   const handleSelectSection = (next: AppSection) => {
     setSection(next)
@@ -354,7 +359,7 @@ function LafpeShell() {
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 left-1/2 h-0.5 w-10 -translate-x-1/2 rounded-b-full bg-gold-500"
+                    className="champ-accent-bar absolute top-0 left-1/2 h-0.5 w-10 -translate-x-1/2 rounded-b-full"
                   />
                 )}
                 <span

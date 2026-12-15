@@ -12,6 +12,7 @@ import {
   Layers,
   LogOut,
   Minus,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
@@ -27,11 +28,19 @@ import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
 import { BOLETIM_16_CHAMPIONSHIP_ID } from '../../data/boletim16'
+import { isCajatiChampionship } from '../../data/cajatiCinquentao2026'
+import type { ChampionshipBrandColors, Team } from '../../types/domain'
+import {
+  resolveChampionshipColors,
+  resolveChampionshipLogo,
+} from '../../utils/championshipTheme'
 import { buildTeamMap } from '../../utils/tournamentEngine'
 import { ChampionshipBuilderModal } from './ChampionshipBuilderModal'
+import { ChampionshipIdentityFields } from './ChampionshipIdentityFields'
 import { MatchScheduleManager } from './MatchScheduleManager'
 import { RegulationEditor } from './RegulationEditor'
 import { RosterManager } from './RosterManager'
+import { TeamEditModal } from './TeamEditModal'
 
 interface AdminPanelViewProps {
   onOpenScoresheet: (matchId: string) => void
@@ -58,6 +67,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
   const {
     activeDataset,
     connection,
+    updateChampionshipIdentity,
     updateGroupConfig,
     addGroupToChampionship,
     addTeamToGroup,
@@ -72,6 +82,26 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview')
   const [builderOpen, setBuilderOpen] = useState(false)
+  const [editingTeam, setEditingTeam] = useState<Team | null>(null)
+
+  // Championship Visual Identity Editor state
+  const [showIdentityEditor, setShowIdentityEditor] = useState(false)
+  const [identityLogoDraft, setIdentityLogoDraft] = useState<string | null>(
+    () => championship.logoUrl ?? null,
+  )
+  const [identityColorsDraft, setIdentityColorsDraft] = useState<ChampionshipBrandColors>(
+    () => resolveChampionshipColors(championship),
+  )
+
+  const handleToggleIdentityEditor = () => {
+    setShowIdentityEditor((prev) => {
+      if (!prev) {
+        setIdentityLogoDraft(championship.logoUrl ?? null)
+        setIdentityColorsDraft(resolveChampionshipColors(championship))
+      }
+      return !prev
+    })
+  }
 
   // Maintenance drawer (collapsed by default so main Admin screen stays clean)
   const [showAdvancedTools, setShowAdvancedTools] = useState(false)
@@ -337,6 +367,100 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
             </div>
           )}
 
+          {/* Identidade Visual do Campeonato (Logo + 3 Cores) */}
+          <section className="overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface p-1">
+                  {resolveChampionshipLogo(championship) ? (
+                    <img
+                      src={resolveChampionshipLogo(championship) ?? ''}
+                      alt={championship.shortName}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Palette className="h-5 w-5 text-pitch-800 dark:text-gold-400" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-bold text-ink">
+                    Identidade Visual do Campeonato
+                  </h2>
+                  <p className="text-xs text-ink-muted">
+                    Defina o logo e as 3 cores principais aplicadas ao alternar para este campeonato.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="hidden items-center -space-x-1 sm:flex">
+                  {(() => {
+                    const c = resolveChampionshipColors(championship)
+                    return [c.primary, c.secondary, c.accent].map((hex, i) => (
+                      <span
+                        key={i}
+                        className="h-5 w-5 rounded-full ring-2 ring-card"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))
+                  })()}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleIdentityEditor}
+                  className="ui-press inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-xs font-bold text-ink hover:border-pitch-700 cursor-pointer"
+                >
+                  <Palette className="h-4 w-4" />
+                  <span>{showIdentityEditor ? 'Fechar' : 'Personalizar'}</span>
+                  {showIdentityEditor ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {showIdentityEditor && (
+              <div className="mt-4 space-y-4 border-t border-border pt-4">
+                <ChampionshipIdentityFields
+                  championshipName={championship.name}
+                  logoUrl={identityLogoDraft ?? resolveChampionshipLogo(championship)}
+                  colors={identityColorsDraft}
+                  onChangeLogo={setIdentityLogoDraft}
+                  onChangeColors={setIdentityColorsDraft}
+                />
+                <div className="flex justify-end gap-2 border-t border-border pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIdentityLogoDraft(championship.logoUrl ?? null)
+                      setIdentityColorsDraft(resolveChampionshipColors(championship))
+                      setShowIdentityEditor(false)
+                    }}
+                    className="ui-press h-10 rounded-xl border border-border bg-surface px-4 text-xs font-bold text-ink hover:bg-subtle cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateChampionshipIdentity(championship.id, {
+                        logoUrl: identityLogoDraft,
+                        brandColors: identityColorsDraft,
+                      })
+                      setShowIdentityEditor(false)
+                    }}
+                    className="ui-press inline-flex h-10 items-center gap-1.5 rounded-xl bg-pitch-900 px-4 text-xs font-bold text-white hover:bg-pitch-800 dark:bg-gold-500 dark:text-pitch-950 dark:hover:bg-gold-400 cursor-pointer"
+                  >
+                    <Check className="h-4 w-4" />
+                    <span>Salvar identidade</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
           {/* Grupos e Classificação */}
           <section className="overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5">
             <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -507,13 +631,17 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
                             {groupTeams.map((team) => (
-                              <span
+                              <button
                                 key={team.id}
-                                className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-ink"
+                                type="button"
+                                onClick={() => setEditingTeam(team)}
+                                title={`Editar escudo e dados de ${team.name}`}
+                                className="ui-press group inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-pitch-700 cursor-pointer"
                               >
                                 <TeamBadge team={team} size="xs" />
                                 <span className="truncate">{team.name}</span>
-                              </span>
+                                <Pencil className="h-3 w-3 shrink-0 text-ink-soft opacity-70 group-hover:text-ink group-hover:opacity-100" />
+                              </button>
                             ))}
                           </div>
                         )}
@@ -640,7 +768,8 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                     <span>{isSyncing ? 'Sincronizando...' : 'Forçar sincronização'}</span>
                   </button>
 
-                  {championship.id === BOLETIM_16_CHAMPIONSHIP_ID && (
+                  {(championship.id === BOLETIM_16_CHAMPIONSHIP_ID ||
+                    isCajatiChampionship(championship)) && (
                     <button
                       type="button"
                       onClick={handleMergeOfficial}
@@ -649,7 +778,11 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5 text-gold-800" />
                       <span>
-                        {isMergingOfficial ? 'Mesclando...' : 'Mesclar elencos oficiais (PDFs)'}
+                        {isMergingOfficial
+                          ? 'Mesclando...'
+                          : isCajatiChampionship(championship)
+                            ? 'Mesclar elencos e Boletim 02 (Cajati)'
+                            : 'Mesclar elencos oficiais (PDFs)'}
                       </span>
                     </button>
                   )}
@@ -711,6 +844,9 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
 
       {/* New Championship Builder Modal */}
       <ChampionshipBuilderModal open={builderOpen} onClose={() => setBuilderOpen(false)} />
+
+      {/* Team Shield & Info Edit Modal */}
+      <TeamEditModal team={editingTeam} onClose={() => setEditingTeam(null)} />
     </div>
   )
 }
