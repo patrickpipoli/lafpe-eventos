@@ -261,6 +261,7 @@ function LafpeShell() {
       {/* Dedicated Inner Scroll Viewport — prevents iOS WebKit fixed/sticky detachment bugs */}
       <div
         ref={scrollContainerRef}
+        data-app-scroll-container="true"
         className="scroll-thin flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]"
       >
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-6 sm:px-6 sm:pt-6 md:pb-12">

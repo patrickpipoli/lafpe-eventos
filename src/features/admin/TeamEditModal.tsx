@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, ImagePlus, Shield, Trash2, X } from 'lucide-react'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { useModalScrollLock } from '../../hooks/useModalScrollLock'
 import type { Team } from '../../types/domain'
 import { processLogoFile } from '../../utils/imageUpload'
 
@@ -11,8 +13,12 @@ interface TeamEditModalProps {
 }
 
 export function TeamEditModal({ team, onClose }: TeamEditModalProps) {
-  if (!team) return null
-  return <TeamEditModalForm key={team.id} team={team} onClose={onClose} />
+  useModalScrollLock(Boolean(team), onClose)
+  if (!team || typeof document === 'undefined') return null
+  return createPortal(
+    <TeamEditModalForm key={team.id} team={team} onClose={onClose} />,
+    document.body,
+  )
 }
 
 function TeamEditModalForm({ team, onClose }: { team: Team; onClose: () => void }) {
@@ -26,14 +32,6 @@ function TeamEditModalForm({ team, onClose }: { team: Team; onClose: () => void 
   const [logoUrl, setLogoUrl] = useState<string | null>(team.logoUrl ?? null)
   const [processing, setProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -80,7 +78,7 @@ function TeamEditModalForm({ team, onClose }: { team: Team; onClose: () => void 
       role="dialog"
       aria-modal="true"
       aria-labelledby="team-edit-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/70 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/70 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -109,7 +107,7 @@ function TeamEditModalForm({ team, onClose }: { team: Team; onClose: () => void 
           </button>
         </header>
 
-        <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <form onSubmit={handleSubmit} className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-4 sm:p-5">
           {/* Live shield preview + upload */}
           <div className="flex items-center gap-4 rounded-xl border border-border bg-surface p-3.5">
             <TeamBadge team={previewTeam} size="lg" />

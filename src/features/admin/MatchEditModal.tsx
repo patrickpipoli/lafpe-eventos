@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, ArrowLeftRight, Calendar, Clock, MapPin, Save, X } from 'lucide-react'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { useModalScrollLock } from '../../hooks/useModalScrollLock'
 import type { Match, MatchStatus, Team } from '../../types/domain'
 
 export interface MatchEditModalProps {
@@ -60,18 +62,7 @@ export function MatchEditModal({
   )
   const [notes, setNotes] = useState(match.notes ?? '')
 
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.body.style.overflow = prevOverflow
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [onClose])
+  useModalScrollLock(true, onClose)
 
   const isKnockout = match.stage !== 'group_stage'
 
@@ -122,12 +113,14 @@ export function MatchEditModal({
     onClose()
   }
 
-  return (
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="match-edit-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/70 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/70 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -163,7 +156,7 @@ export function MatchEditModal({
           id="match-edit-form"
           noValidate
           onSubmit={handleSubmit}
-          className="scroll-thin flex-1 overflow-y-auto p-4 sm:p-5 space-y-4"
+          className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-4 sm:p-5 space-y-4"
         >
           {/* Status Selector */}
           <div>
@@ -431,6 +424,7 @@ export function MatchEditModal({
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

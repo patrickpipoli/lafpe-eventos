@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertCircle,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { useModalScrollLock } from '../../hooks/useModalScrollLock'
 import type { ChampionshipBrandColors, CreateChampionshipInput } from '../../types/domain'
 import { DEFAULT_BRAND_COLORS } from '../../utils/championshipTheme'
 import { makeShortName } from '../../utils/tournamentEngine'
@@ -89,16 +91,9 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
   const [groups, setGroups] = useState<DraftGroup[]>(() => createInitialGroups())
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+  useModalScrollLock(open, onClose)
 
-  if (!open) return null
+  if (!open || typeof document === 'undefined') return null
 
   const resetForm = () => {
     setName('')
@@ -389,9 +384,9 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
     onClose()
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/60 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/60 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="builder-modal-title"
@@ -427,7 +422,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="scroll-thin flex-1 space-y-6 overflow-y-auto px-4 py-5 sm:px-6">
+          <div className="scroll-thin min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-4 py-5 sm:px-6">
             {error && (
               <div
                 role="alert"
@@ -924,6 +919,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

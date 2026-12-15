@@ -14,11 +14,13 @@ import {
   UserPlus,
   X,
 } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { AdminLoginGate } from '../../components/auth/AdminLoginGate'
 import { MatchStatusBadge } from '../../components/ui/StatusBadge'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { useModalScrollLock } from '../../hooks/useModalScrollLock'
 import { isFirebaseConfigured } from '../../services/firebase'
 import type {
   Athlete,
@@ -497,19 +499,21 @@ export function DigitalScoresheetModal({ matchId, onClose }: DigitalScoresheetMo
     [activeDataset.matches, matchId],
   )
 
-  if (!matchId || !match) return null
+  useModalScrollLock(Boolean(matchId && match), onClose)
+
+  if (!matchId || !match || typeof document === 'undefined') return null
 
   if (isFirebaseConfigured && !isAdmin) {
-    return (
+    return createPortal(
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Login obrigatório para Súmula Digital"
-        className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
         onClick={onClose}
       >
         <div
-          className="ui-enter relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl"
+          className="ui-enter relative max-h-full w-full max-w-lg overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] rounded-t-2xl border border-border bg-surface shadow-2xl sm:max-h-[92vh] sm:rounded-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -524,11 +528,15 @@ export function DigitalScoresheetModal({ matchId, onClose }: DigitalScoresheetMo
             <div />
           </AdminLoginGate>
         </div>
-      </div>
+      </div>,
+      document.body,
     )
   }
 
-  return <DigitalScoresheetDialog key={match.id} match={match} onClose={onClose} />
+  return createPortal(
+    <DigitalScoresheetDialog key={match.id} match={match} onClose={onClose} />,
+    document.body,
+  )
 }
 
 interface DigitalScoresheetDialogProps {
@@ -845,7 +853,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
       role="dialog"
       aria-modal="true"
       aria-labelledby="scoresheet-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -889,7 +897,7 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
         </header>
 
         {/* SCROLLABLE BODY — Scoreboard + Status + Penalties scroll cleanly with the roster */}
-        <div className="scroll-thin flex-1 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-4">
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-3.5 py-3.5 sm:px-6 sm:py-4">
           {/* SCOREBOARD & MATCH CONTROL CARD */}
           <section
             aria-labelledby="scoresheet-modal-title"

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Download, MoreVertical, Share, Smartphone, X } from 'lucide-react'
+import { useModalScrollLock } from '../../hooks/useModalScrollLock'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -145,6 +147,8 @@ export function InstallPwaBanner({
   onInstall,
   onDismiss,
 }: InstallPwaBannerProps) {
+  useModalScrollLock(guideOpen, onCloseGuide)
+
   if (!canInstall && !guideOpen) return null
 
   const guideTitle =
@@ -197,14 +201,16 @@ export function InstallPwaBanner({
         </div>
       )}
 
-      {guideOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pwa-install-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-          onClick={onCloseGuide}
-        >
+      {guideOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-install-title"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
+            onClick={onCloseGuide}
+          >
           <div
             className="ui-enter w-full max-w-sm overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -318,7 +324,8 @@ export function InstallPwaBanner({
               </ol>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

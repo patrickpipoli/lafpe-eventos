@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Check,
   Copy,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { useModalScrollLock } from '../../hooks/useModalScrollLock'
 import {
   buildMatchShareText,
   renderMatchCardPng,
@@ -37,6 +39,8 @@ export function ShareMatchCardModal({ matchId, onClose }: ShareMatchCardModalPro
     () => (matchId ? activeDataset.matches.find((m) => m.id === matchId) ?? null : null),
     [activeDataset.matches, matchId],
   )
+
+  useModalScrollLock(Boolean(match), onClose)
 
   const teamMap = useMemo(() => buildTeamMap(activeDataset.teams), [activeDataset.teams])
   const homeTeam = match?.homeTeamId ? teamMap.get(match.homeTeamId) ?? null : null
@@ -143,12 +147,14 @@ export function ShareMatchCardModal({ matchId, onClose }: ShareMatchCardModalPro
     }
   }
 
-  return (
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-card-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/80 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/80 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -177,7 +183,7 @@ export function ShareMatchCardModal({ matchId, onClose }: ShareMatchCardModalPro
         </header>
 
         {/* Format Selector + Live Card Preview */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-4 sm:p-5">
           {/* Format switch */}
           <div
             role="tablist"
@@ -278,6 +284,7 @@ export function ShareMatchCardModal({ matchId, onClose }: ShareMatchCardModalPro
           </div>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
