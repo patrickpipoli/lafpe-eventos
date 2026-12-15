@@ -186,7 +186,7 @@ export function MatchFixtureCard({
             onOpenScoresheet(match.id)
           }
         }}
-        className="ui-card-interactive flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-500"
+        className="ui-card-interactive flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-500"
       >
         <div>
           {/* LAFPE Broadcast Black & Gold Top Strip */}
@@ -286,7 +286,7 @@ export function MatchFixtureCard({
         </div>
 
         {/* Sleek Footer with Share Card + Súmula */}
-        <div className="flex items-center justify-between gap-2 border-t border-border/80 bg-surface/65 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-surface/65 px-3.5 py-2.5">
           {onShareMatch ? (
             <button
               type="button"
@@ -318,9 +318,9 @@ export function MatchFixtureCard({
               }}
               aria-label="Editar data, horário ou status da partida"
               title="Editar partida"
-              className="ui-press inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
+              className="ui-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
             >
-              <Pencil className="h-3 w-3" />
+              <Pencil className="h-3.5 w-3.5" />
               <span>Editar</span>
             </button>
           )}
@@ -359,7 +359,7 @@ export function MatchFixtureCard({
           onOpenScoresheet(match.id)
         }
       }}
-      className="ui-card-interactive overflow-hidden rounded-2xl border border-border bg-card shadow-2xs cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-500"
+      className="ui-card-interactive flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-2xs cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-500"
     >
       {/* Compact Header Strip */}
       <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-surface/70 px-3 py-2">
@@ -406,9 +406,9 @@ export function MatchFixtureCard({
               }}
               aria-label="Editar data, horário ou status da partida"
               title="Editar partida"
-              className="ui-press inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
+              className="ui-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-ink hover:border-gold-500 hover:text-gold-800 cursor-pointer"
             >
-              <Pencil className="h-3 w-3" />
+              <Pencil className="h-3.5 w-3.5" />
               <span>Editar</span>
             </button>
           )}

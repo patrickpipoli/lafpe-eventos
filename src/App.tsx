@@ -85,19 +85,19 @@ function LafpeShell() {
     <div className="fixed inset-0 flex flex-col overflow-hidden bg-surface text-ink">
       {/* Top Bar — Safe-area padded for iOS Standalone PWA Notch/Dynamic Island, permanently anchored flex child */}
       <header className="z-30 shrink-0 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
           {/* Primary row */}
-          <div className="flex min-h-[52px] items-center justify-between gap-2.5 py-2">
+          <div className="flex min-h-[56px] items-center justify-between gap-2 py-2 lg:gap-3">
             {/* Official LAFPE Transparent Logo Lockup */}
             <button
               type="button"
               onClick={() => handleSelectSection('public')}
-              className="ui-press flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
+              className="ui-press flex min-w-0 items-center gap-2.5 text-left cursor-pointer sm:shrink-0"
             >
               <img
                 src="/lafpe-logo.png"
                 alt="LAFPE Eventos Esportivos"
-                className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.14)] sm:h-11 sm:w-11"
+                className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.14)] sm:h-10 sm:w-10"
               />
               <span className="min-w-0 leading-tight">
                 <span className="flex items-center gap-1.5">
@@ -108,7 +108,7 @@ function LafpeShell() {
                     Oficial
                   </span>
                 </span>
-                <span className="block truncate text-[11px] font-semibold text-ink-muted">
+                <span className="block truncate text-[11px] font-semibold text-ink-muted sm:overflow-visible sm:whitespace-nowrap">
                   Eventos Esportivos
                 </span>
               </span>
@@ -117,7 +117,7 @@ function LafpeShell() {
             {/* Desktop navigation */}
             <nav
               aria-label="Navegação principal"
-              className="hidden items-center gap-1 rounded-xl border border-border bg-surface p-1 md:flex"
+              className="hidden shrink-0 items-center gap-1 rounded-xl border border-border bg-surface p-1 md:flex"
             >
               {navItems.map((item) => {
                 const Icon = item.icon
@@ -127,23 +127,24 @@ function LafpeShell() {
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectSection(item.id)}
-                    className={`ui-press inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold cursor-pointer ${
+                    className={`ui-press inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold cursor-pointer xl:gap-2 xl:px-3.5 xl:text-sm ${
                       active
                         ? 'bg-pitch-950 text-white shadow-xs dark:bg-gold-500 dark:text-pitch-950'
                         : 'text-ink-muted hover:bg-card hover:text-ink'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${active ? 'text-gold-400 dark:text-pitch-950' : ''}`} />
-                    <span>{item.label}</span>
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-gold-400 dark:text-pitch-950' : ''}`} />
+                    <span className="xl:hidden">{item.mobileLabel}</span>
+                    <span className="hidden xl:inline">{item.label}</span>
                   </button>
                 )
               })}
             </nav>
 
             {/* Right controls: Desktop championship selector + Auth status */}
-            <div className="flex shrink-0 items-center gap-2">
-              {/* Desktop selector (md+) */}
-              <div className="relative hidden w-[230px] md:block lg:w-[250px]">
+            <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+              {/* Desktop selector (lg+) */}
+              <div className="relative hidden w-[190px] lg:block xl:w-[230px]">
                 <label htmlFor="championship-switcher-desktop" className="sr-only">
                   Selecionar campeonato
                 </label>
@@ -151,7 +152,7 @@ function LafpeShell() {
                   id="championship-switcher-desktop"
                   value={activeChampionshipId}
                   onChange={(e) => selectChampionship(e.target.value)}
-                  className="select-clean h-10 w-full truncate rounded-xl border border-border bg-surface pr-9 pl-3 text-xs font-bold text-ink transition-colors hover:border-pitch-600/40 focus:border-pitch-700 focus:bg-card focus:outline-none sm:text-sm cursor-pointer"
+                  className="select-clean h-9 w-full truncate rounded-xl border border-border bg-surface pr-8 pl-3 text-xs font-bold text-ink transition-colors hover:border-pitch-600/40 focus:border-pitch-700 focus:bg-card focus:outline-none xl:text-sm cursor-pointer"
                   title={activeDataset.championship.name}
                 >
                   {datasets.map((ds) => (
@@ -162,7 +163,7 @@ function LafpeShell() {
                 </select>
                 <ChevronDown
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                  className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-ink-muted"
                 />
               </div>
 
@@ -171,7 +172,7 @@ function LafpeShell() {
                 <button
                   type="button"
                   onClick={() => void pwa.triggerInstall()}
-                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-500/50 bg-gold-100 text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer md:h-10 md:w-10"
+                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-500/50 bg-gold-100 text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
                   title="Instalar app da LAFPE"
                   aria-label="Instalar app da LAFPE"
                 >
@@ -185,7 +186,7 @@ function LafpeShell() {
                   type="button"
                   onClick={() => void refreshFromFirestore()}
                   disabled={refreshing}
-                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink-muted hover:border-gold-500/60 hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer md:h-10 md:w-10"
+                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink-muted hover:border-gold-500/60 hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer"
                   title="Atualizar placares e classificação da nuvem"
                   aria-label="Atualizar dados da nuvem"
                 >
@@ -197,7 +198,7 @@ function LafpeShell() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink hover:border-gold-500/60 hover:bg-subtle cursor-pointer md:h-10 md:w-10"
+                className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink hover:border-gold-500/60 hover:bg-subtle cursor-pointer"
                 title={isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
                 aria-label={isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
               >
@@ -212,7 +213,7 @@ function LafpeShell() {
               <button
                 type="button"
                 onClick={() => handleSelectSection('admin')}
-                className={`ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold cursor-pointer md:h-10 ${authButtonClass}`}
+                className={`ui-press inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-bold cursor-pointer ${authButtonClass}`}
                 title={
                   !connection.configured
                     ? 'Modo demonstração local — clique para ver o status do Firebase'
@@ -233,7 +234,7 @@ function LafpeShell() {
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink-muted hover:bg-subtle hover:text-ink cursor-pointer md:h-10 md:w-10"
+                  className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink-muted hover:bg-subtle hover:text-ink cursor-pointer"
                   title={`Sair de ${user.email ?? 'conta admin'}`}
                   aria-label="Sair da conta administrativa"
                 >
@@ -243,8 +244,8 @@ function LafpeShell() {
             </div>
           </div>
 
-          {/* Mobile dedicated championship switcher strip (full width, clean breathing room, zero abrupt clipping) */}
-          <div className="border-t border-border/70 py-2 md:hidden">
+          {/* Mobile & tablet dedicated championship switcher strip (full width, clean breathing room, zero abrupt clipping) */}
+          <div className="border-t border-border/70 py-2 lg:hidden">
             <div className="relative">
               <label htmlFor="championship-switcher-mobile" className="sr-only">
                 Selecionar campeonato
@@ -281,7 +282,7 @@ function LafpeShell() {
         data-app-scroll-container="true"
         className="scroll-thin flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]"
       >
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-6 sm:px-6 sm:pt-6 md:pb-12">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-8 sm:px-6 sm:pt-5 md:pb-14">
           <InstallPwaBanner
             canInstall={pwa.canInstall}
             dismissed={pwa.dismissed}
@@ -316,7 +317,7 @@ function LafpeShell() {
         </main>
 
         <footer className="hidden shrink-0 border-t border-border bg-card py-5 md:block">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-ink-muted">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-ink-muted">
             <p>
               <strong className="font-semibold text-ink">LAFPE – Eventos Esportivos</strong> •{' '}
               <a

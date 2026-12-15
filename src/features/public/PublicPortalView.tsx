@@ -285,7 +285,7 @@ export function PublicPortalView({
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* STADIUM HEADER BANNER */}
       <header className="stadium-surface relative overflow-hidden rounded-2xl border border-pitch-800/80 text-white shadow-sm">
         <span
@@ -345,9 +345,9 @@ export function PublicPortalView({
           />
         </svg>
 
-        <div className="relative grid gap-5 p-5 sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-7">
+        <div className="relative grid gap-5 p-5 sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-6">
           {/* Left: Championship title, City Crest & LAFPE institutional metadata */}
-          <div className="space-y-3.5 lg:col-span-7">
+          <div className="space-y-3 lg:col-span-7">
             <div className="flex items-center gap-3">
               {(() => {
                 const champLogo = resolveChampionshipLogo(championship)
@@ -611,7 +611,7 @@ export function PublicPortalView({
                 Nenhuma partida cadastrada neste campeonato ainda.
               </div>
             ) : (
-              <div className="grid gap-3.5 md:grid-cols-2">
+              <div className="grid items-stretch gap-4 md:grid-cols-2">
                 {overviewFixtures.items.map((match) => {
                   const home = match.homeTeamId
                     ? teamMap.get(match.homeTeamId) ?? null
