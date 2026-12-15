@@ -43,6 +43,16 @@ const SOURCE_BADGE_CLASSES: Record<RegistrationSource, string> = {
   match_scoresheet: 'bg-pitch-100 text-pitch-900',
 }
 
+const STAFF_TITLE_OPTIONS = [
+  'Técnico',
+  'Auxiliar Técnico',
+  'Preparador Físico',
+  'Preparador de Goleiros',
+  'Massagista',
+  'Dirigente',
+  'Comissão Técnica',
+] as const
+
 export function RosterManager() {
   const {
     activeDataset,
@@ -66,6 +76,7 @@ export function RosterManager() {
   const [newShirt, setNewShirt] = useState('')
   const [newPosition, setNewPosition] = useState('')
   const [newRole, setNewRole] = useState<MemberRole>('athlete')
+  const [newStaffTitle, setNewStaffTitle] = useState<string>('Técnico')
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -73,6 +84,7 @@ export function RosterManager() {
   const [editShirt, setEditShirt] = useState('')
   const [editPosition, setEditPosition] = useState('')
   const [editRole, setEditRole] = useState<MemberRole>('athlete')
+  const [editStaffTitle, setEditStaffTitle] = useState<string>('Técnico')
 
   // Inline delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
@@ -144,8 +156,10 @@ export function RosterManager() {
           const matchesName = ath.name.toLowerCase().includes(q)
           const matchesNumber = ath.shirtNumber !== undefined && String(ath.shirtNumber).includes(q)
           const matchesPosition = (ath.position ?? '').toLowerCase().includes(q)
+          const matchesStaffTitle = (ath.staffTitle ?? '').toLowerCase().includes(q)
           const matchesTeam = teamName.includes(q)
-          if (!matchesName && !matchesNumber && !matchesPosition && !matchesTeam) return false
+          if (!matchesName && !matchesNumber && !matchesPosition && !matchesStaffTitle && !matchesTeam)
+            return false
         }
         return true
       })
@@ -200,20 +214,23 @@ export function RosterManager() {
       return
     }
 
-    const parsedShirt = newShirt.trim() ? Number.parseInt(newShirt.trim(), 10) : undefined
+    const isStaff = newRole === 'staff'
+    const parsedShirt = !isStaff && newShirt.trim() ? Number.parseInt(newShirt.trim(), 10) : undefined
     addAthlete({
       championshipId: championship.id,
       teamId: effectiveAddTeamId,
       name: newName.trim(),
       role: newRole,
       shirtNumber: parsedShirt !== undefined && !Number.isNaN(parsedShirt) ? parsedShirt : undefined,
-      position: newPosition.trim() || undefined,
+      position: isStaff ? undefined : newPosition.trim() || undefined,
+      staffTitle: isStaff ? newStaffTitle.trim() || 'Comissão Técnica' : undefined,
       registrationSource: 'mid_tournament',
     })
 
     setNewName('')
     setNewShirt('')
     setNewPosition('')
+    setNewStaffTitle('Técnico')
     setNewRole('athlete')
   }
 
@@ -223,6 +240,7 @@ export function RosterManager() {
     setEditShirt(ath.shirtNumber !== undefined ? String(ath.shirtNumber) : '')
     setEditPosition(ath.position ?? '')
     setEditRole(ath.role)
+    setEditStaffTitle(ath.staffTitle || 'Técnico')
     setConfirmDeleteId(null)
   }
 
@@ -231,11 +249,13 @@ export function RosterManager() {
       notify('O nome não pode ficar em branco.', 'error')
       return
     }
-    const parsedShirt = editShirt.trim() ? Number.parseInt(editShirt.trim(), 10) : undefined
+    const isStaff = editRole === 'staff'
+    const parsedShirt = !isStaff && editShirt.trim() ? Number.parseInt(editShirt.trim(), 10) : undefined
     updateAthlete(championship.id, athleteId, {
       name: editName.trim(),
       shirtNumber: parsedShirt !== undefined && !Number.isNaN(parsedShirt) ? parsedShirt : undefined,
-      position: editPosition.trim() || undefined,
+      position: isStaff ? undefined : editPosition.trim() || undefined,
+      staffTitle: isStaff ? editStaffTitle.trim() || 'Comissão Técnica' : undefined,
       role: editRole,
     })
     setEditingId(null)
@@ -538,22 +558,9 @@ export function RosterManager() {
             />
           </label>
 
-          <div className="grid grid-cols-2 gap-3 sm:contents">
-            <label className="block min-w-0 sm:col-span-3 lg:col-span-1">
-              <span className="mb-1 block text-xs font-semibold text-ink-muted">Camisa</span>
-              <input
-                type="number"
-                min={1}
-                max={99}
-                value={newShirt}
-                onChange={(e) => setNewShirt(e.target.value)}
-                placeholder="Nº"
-                className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2.5 text-sm tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
-              />
-            </label>
-
+          <div className="grid grid-cols-1 gap-3 sm:contents">
             <label className="block min-w-0 sm:col-span-5 lg:col-span-2">
-              <span className="mb-1 block text-xs font-semibold text-ink-muted">Função</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-muted">Tipo</span>
               <div className="relative">
                 <select
                   value={newRole}
@@ -566,18 +573,55 @@ export function RosterManager() {
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
               </div>
             </label>
-          </div>
 
-          <label className="block min-w-0 sm:col-span-4 lg:col-span-2">
-            <span className="mb-1 block text-xs font-semibold text-ink-muted">Posição</span>
-            <input
-              type="text"
-              value={newPosition}
-              onChange={(e) => setNewPosition(e.target.value)}
-              placeholder="Atacante, Goleiro..."
-              className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
-            />
-          </label>
+            {newRole === 'staff' ? (
+              <label className="block min-w-0 sm:col-span-7 lg:col-span-3">
+                <span className="mb-1 block text-xs font-semibold text-ink-muted">
+                  Cargo na comissão
+                </span>
+                <div className="relative">
+                  <select
+                    value={newStaffTitle}
+                    onChange={(e) => setNewStaffTitle(e.target.value)}
+                    className="select-clean h-11 w-full min-w-0 truncate rounded-lg border border-border bg-card pl-3 pr-9 text-sm text-ink focus:border-pitch-700 focus:outline-none"
+                  >
+                    {STAFF_TITLE_OPTIONS.map((title) => (
+                      <option key={title} value={title}>
+                        {title}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+                </div>
+              </label>
+            ) : (
+              <>
+                <label className="block min-w-0 sm:col-span-3 lg:col-span-1">
+                  <span className="mb-1 block text-xs font-semibold text-ink-muted">Camisa</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={99}
+                    value={newShirt}
+                    onChange={(e) => setNewShirt(e.target.value)}
+                    placeholder="Nº"
+                    className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-2.5 text-sm tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+                  />
+                </label>
+
+                <label className="block min-w-0 sm:col-span-4 lg:col-span-2">
+                  <span className="mb-1 block text-xs font-semibold text-ink-muted">Posição</span>
+                  <input
+                    type="text"
+                    value={newPosition}
+                    onChange={(e) => setNewPosition(e.target.value)}
+                    placeholder="Atacante, Goleiro..."
+                    className="h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-700 focus:outline-none"
+                  />
+                </label>
+              </>
+            )}
+          </div>
 
           <div
             className={`flex items-end ${
@@ -667,22 +711,12 @@ export function RosterManager() {
                           aria-label="Nome completo"
                           className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-4"
                         />
-                        <div className="grid grid-cols-2 gap-2.5 sm:contents">
-                          <input
-                            type="number"
-                            min={1}
-                            max={99}
-                            value={editShirt}
-                            onChange={(e) => setEditShirt(e.target.value)}
-                            placeholder="Camisa"
-                            aria-label="Número da camisa"
-                            className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-2.5 text-sm tabular-nums text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
-                          />
+                        <div className="grid grid-cols-1 gap-2.5 sm:contents">
                           <div className="relative min-w-0 sm:col-span-2">
                             <select
                               value={editRole}
                               onChange={(e) => setEditRole(e.target.value as MemberRole)}
-                              aria-label="Função"
+                              aria-label="Tipo"
                               className="select-clean h-11 w-full min-w-0 truncate rounded-lg border border-border bg-surface pl-2.5 pr-8 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none"
                             >
                               <option value="athlete">Atleta</option>
@@ -690,15 +724,51 @@ export function RosterManager() {
                             </select>
                             <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
                           </div>
+                          {editRole === 'staff' ? (
+                            <div className="relative min-w-0 sm:col-span-4">
+                              <select
+                                value={
+                                  STAFF_TITLE_OPTIONS.includes(
+                                    editStaffTitle as (typeof STAFF_TITLE_OPTIONS)[number],
+                                  )
+                                    ? editStaffTitle
+                                    : 'Comissão Técnica'
+                                }
+                                onChange={(e) => setEditStaffTitle(e.target.value)}
+                                aria-label="Cargo na comissão técnica"
+                                className="select-clean h-11 w-full min-w-0 truncate rounded-lg border border-border bg-surface pl-2.5 pr-8 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none"
+                              >
+                                {STAFF_TITLE_OPTIONS.map((title) => (
+                                  <option key={title} value={title}>
+                                    {title}
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+                            </div>
+                          ) : (
+                            <>
+                              <input
+                                type="number"
+                                min={1}
+                                max={99}
+                                value={editShirt}
+                                onChange={(e) => setEditShirt(e.target.value)}
+                                placeholder="Camisa"
+                                aria-label="Número da camisa"
+                                className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-2.5 text-sm tabular-nums text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
+                              />
+                              <input
+                                type="text"
+                                value={editPosition}
+                                onChange={(e) => setEditPosition(e.target.value)}
+                                placeholder="Posição"
+                                aria-label="Posição"
+                                className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
+                              />
+                            </>
+                          )}
                         </div>
-                        <input
-                          type="text"
-                          value={editPosition}
-                          onChange={(e) => setEditPosition(e.target.value)}
-                          placeholder="Posição"
-                          aria-label="Posição"
-                          className="h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:border-pitch-700 focus:bg-card focus:outline-none sm:col-span-2"
-                        />
                         <div className="flex items-center justify-end gap-2 sm:col-span-2">
                           <button
                             type="button"
@@ -724,17 +794,33 @@ export function RosterManager() {
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                         {/* Left: Identity */}
                         <div className="flex min-w-0 flex-1 items-start gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface font-score text-base font-bold text-pitch-900 tabular-nums">
-                            {ath.shirtNumber !== undefined ? ath.shirtNumber : '—'}
+                          <div
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-score text-base font-bold tabular-nums ${
+                              ath.role === 'staff'
+                                ? 'border-gold-500/40 bg-gold-100/70 text-gold-800 text-xs tracking-wide'
+                                : 'border-border bg-surface text-pitch-900'
+                            }`}
+                          >
+                            {ath.role === 'staff'
+                              ? 'CT'
+                              : ath.shirtNumber !== undefined
+                                ? ath.shirtNumber
+                                : '—'}
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="max-w-full truncate text-sm font-bold text-ink">
                                 {ath.name}
                               </span>
-                              <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                              <span
+                                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                  ath.role === 'staff'
+                                    ? 'bg-gold-100 text-gold-800'
+                                    : 'bg-subtle text-ink-muted'
+                                }`}
+                              >
                                 {ath.role === 'staff'
-                                  ? ath.staffTitle || 'Comissão Técnica'
+                                  ? `Comissão técnica${ath.staffTitle && ath.staffTitle !== 'Comissão Técnica' ? ` · ${ath.staffTitle}` : ''}`
                                   : 'Atleta'}
                               </span>
                               {ath.birthYear && (
@@ -782,12 +868,14 @@ export function RosterManager() {
                         {/* Right: Stats + Actions */}
                         <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-2.5 lg:shrink-0 lg:justify-end lg:border-t-0 lg:pt-0">
                           <div className="flex items-center gap-1.5 text-xs tabular-nums">
-                            <span
-                              className="inline-flex items-center gap-1 rounded-lg bg-pitch-50 px-2.5 py-1 font-bold text-pitch-800"
-                              title="Gols no campeonato"
-                            >
-                              {goals} gol{goals !== 1 ? 's' : ''}
-                            </span>
+                            {ath.role !== 'staff' && (
+                              <span
+                                className="inline-flex items-center gap-1 rounded-lg bg-pitch-50 px-2.5 py-1 font-bold text-pitch-800"
+                                title="Gols no campeonato"
+                              >
+                                {goals} gol{goals !== 1 ? 's' : ''}
+                              </span>
+                            )}
                             <span
                               className="inline-flex items-center gap-1 rounded-lg bg-surface px-2 py-1 font-bold text-ink"
                               title="Cartões amarelos"

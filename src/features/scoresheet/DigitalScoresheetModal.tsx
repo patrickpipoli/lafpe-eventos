@@ -109,10 +109,22 @@ interface TeamRosterPanelProps {
   onQuickRegisterAthlete: (payload: {
     teamId: string
     name: string
+    role?: 'athlete' | 'staff'
     shirtNumber?: number
     position?: string
+    staffTitle?: string
   }) => void
 }
+
+const SCORESHEET_STAFF_TITLES = [
+  'Técnico',
+  'Auxiliar Técnico',
+  'Preparador Físico',
+  'Preparador de Goleiros',
+  'Massagista',
+  'Dirigente',
+  'Comissão Técnica',
+] as const
 
 function TeamRosterPanel({
   side,
@@ -128,8 +140,10 @@ function TeamRosterPanel({
 }: TeamRosterPanelProps) {
   const [formOpen, setFormOpen] = useState(false)
   const [newName, setNewName] = useState('')
+  const [newRole, setNewRole] = useState<'athlete' | 'staff'>('athlete')
   const [newShirt, setNewShirt] = useState('')
   const [newPosition, setNewPosition] = useState('')
+  const [newStaffTitle, setNewStaffTitle] = useState('Técnico')
   const [formError, setFormError] = useState<string | null>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
 
@@ -152,7 +166,8 @@ function TeamRosterPanel({
       const nameMatch = normalizeText(a.name).includes(normalizedQuery)
       const shirtMatch = a.shirtNumber !== undefined && String(a.shirtNumber).includes(normalizedQuery)
       const posMatch = a.position ? normalizeText(a.position).includes(normalizedQuery) : false
-      return nameMatch || shirtMatch || posMatch
+      const staffMatch = a.staffTitle ? normalizeText(a.staffTitle).includes(normalizedQuery) : false
+      return nameMatch || shirtMatch || posMatch || staffMatch
     }
 
     const sortList = (list: Athlete[]) =>
@@ -173,21 +188,30 @@ function TeamRosterPanel({
     e.preventDefault()
     const cleanName = newName.trim()
     if (cleanName.length < 2) {
-      setFormError('Informe o nome completo do atleta.')
+      setFormError(
+        newRole === 'staff'
+          ? 'Informe o nome completo do integrante da comissão.'
+          : 'Informe o nome completo do atleta.',
+      )
       return
     }
 
-    const parsedShirt = parseOptionalInt(newShirt, 1, 99)
+    const isStaff = newRole === 'staff'
+    const parsedShirt = !isStaff ? parseOptionalInt(newShirt, 1, 99) : null
     onQuickRegisterAthlete({
       teamId: team.id,
       name: cleanName,
+      role: newRole,
       shirtNumber: parsedShirt ?? undefined,
-      position: newPosition.trim() || undefined,
+      position: isStaff ? undefined : newPosition.trim() || undefined,
+      staffTitle: isStaff ? newStaffTitle.trim() || 'Comissão Técnica' : undefined,
     })
 
     setNewName('')
     setNewShirt('')
     setNewPosition('')
+    setNewStaffTitle('Técnico')
+    setNewRole('athlete')
     setFormError(null)
     setFormOpen(false)
     onSearchChange('')
@@ -221,8 +245,10 @@ function TeamRosterPanel({
             )}
             <span className="truncate text-sm font-semibold text-ink">{athlete.name}</span>
             {athlete.role === 'staff' && (
-              <span className="inline-flex items-center rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-muted">
-                Comissão
+              <span className="inline-flex items-center rounded-md bg-gold-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-gold-800">
+                {athlete.staffTitle && athlete.staffTitle !== 'Comissão Técnica'
+                  ? `Comissão · ${athlete.staffTitle}`
+                  : 'Comissão'}
               </span>
             )}
             {athlete.registrationSource === 'match_scoresheet' && (
@@ -352,53 +378,104 @@ function TeamRosterPanel({
           className="ui-press inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-pitch-700/25 bg-pitch-50 px-2.5 text-xs font-bold text-pitch-800 hover:bg-pitch-100 cursor-pointer"
         >
           <UserPlus className="h-3.5 w-3.5 shrink-0" />
-          {formOpen ? 'Fechar' : 'Inscrever atleta'}
+          {formOpen ? 'Fechar' : 'Inscrever'}
         </button>
       </div>
 
-      {/* Inline Mid-Match Athlete Registration */}
+      {/* Inline Mid-Match Athlete & Technical Staff Registration */}
       {formOpen && (
         <form
           onSubmit={handleSubmitNewAthlete}
           className="border-b border-border bg-pitch-50/70 p-3 space-y-2.5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold text-pitch-900">
               Inscrição rápida — {team.shortName}
             </p>
-            <span className="text-[11px] text-pitch-700">Pronto para gols e cartões na hora</span>
+            <div className="inline-flex rounded-lg border border-border bg-card p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setNewRole('athlete')}
+                className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                  newRole === 'athlete'
+                    ? 'bg-pitch-900 text-white'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                Atleta
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewRole('staff')}
+                className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                  newRole === 'staff'
+                    ? 'bg-gold-500 text-pitch-950'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                Comissão técnica
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-[96px_1fr] gap-2 sm:grid-cols-[1fr_84px_120px]">
-            <input
-              ref={nameInputRef}
-              type="text"
-              value={newName}
-              onChange={(e) => {
-                setNewName(e.target.value)
-                if (formError) setFormError(null)
-              }}
-              placeholder="Nome completo do atleta *"
-              className="col-span-2 min-h-[40px] w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none sm:col-span-1"
-            />
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={99}
-              value={newShirt}
-              onChange={(e) => setNewShirt(e.target.value)}
-              placeholder="Camisa"
-              className="min-h-[40px] w-full rounded-lg border border-border bg-card px-2.5 text-sm tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
-            />
-            <input
-              type="text"
-              value={newPosition}
-              onChange={(e) => setNewPosition(e.target.value)}
-              placeholder="Posição (opc.)"
-              className="min-h-[40px] w-full rounded-lg border border-border bg-card px-2.5 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
-            />
-          </div>
+          {newRole === 'staff' ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_180px]">
+              <input
+                ref={nameInputRef}
+                type="text"
+                value={newName}
+                onChange={(e) => {
+                  setNewName(e.target.value)
+                  if (formError) setFormError(null)
+                }}
+                placeholder="Nome completo do integrante *"
+                className="min-h-[40px] w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
+              />
+              <select
+                value={newStaffTitle}
+                onChange={(e) => setNewStaffTitle(e.target.value)}
+                aria-label="Cargo na comissão técnica"
+                className="min-h-[40px] w-full rounded-lg border border-border bg-card px-2.5 text-sm text-ink focus:border-pitch-600 focus:outline-none"
+              >
+                {SCORESHEET_STAFF_TITLES.map((title) => (
+                  <option key={title} value={title}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="grid grid-cols-[96px_1fr] gap-2 sm:grid-cols-[1fr_84px_120px]">
+              <input
+                ref={nameInputRef}
+                type="text"
+                value={newName}
+                onChange={(e) => {
+                  setNewName(e.target.value)
+                  if (formError) setFormError(null)
+                }}
+                placeholder="Nome completo do atleta *"
+                className="col-span-2 min-h-[40px] w-full rounded-lg border border-border bg-card px-3 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none sm:col-span-1"
+              />
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={99}
+                value={newShirt}
+                onChange={(e) => setNewShirt(e.target.value)}
+                placeholder="Camisa"
+                className="min-h-[40px] w-full rounded-lg border border-border bg-card px-2.5 text-sm tabular-nums text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={newPosition}
+                onChange={(e) => setNewPosition(e.target.value)}
+                placeholder="Posição (opc.)"
+                className="min-h-[40px] w-full rounded-lg border border-border bg-card px-2.5 text-sm text-ink placeholder:text-ink-soft focus:border-pitch-600 focus:outline-none"
+              />
+            </div>
+          )}
 
           {formError && <p className="text-xs font-semibold text-red-800">{formError}</p>}
 
@@ -799,16 +876,19 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
   const handleQuickRegisterAthlete = (payload: {
     teamId: string
     name: string
+    role?: 'athlete' | 'staff'
     shirtNumber?: number
     position?: string
+    staffTitle?: string
   }) => {
     const created = addAthlete({
       championshipId: activeDataset.championship.id,
       teamId: payload.teamId,
       name: payload.name,
-      role: 'athlete',
+      role: payload.role ?? 'athlete',
       shirtNumber: payload.shirtNumber,
       position: payload.position,
+      staffTitle: payload.staffTitle,
       registrationSource: 'match_scoresheet',
     })
     setRecentlyAddedIds((prev) => {

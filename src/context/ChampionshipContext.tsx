@@ -116,12 +116,12 @@ interface ChampionshipContextValue {
   ) => void
   generateKnockoutStage: (championshipId: string, venue: string, startDate: string) => void
 
-  // Continuous Athlete Registration
+  // Continuous Athlete & Technical Staff Registration
   addAthlete: (input: CreateAthleteInput) => Athlete
   updateAthlete: (
     championshipId: string,
     athleteId: string,
-    patch: Partial<Pick<Athlete, 'name' | 'shirtNumber' | 'position' | 'role'>>,
+    patch: Partial<Pick<Athlete, 'name' | 'shirtNumber' | 'position' | 'role' | 'staffTitle'>>,
   ) => void
   removeAthlete: (championshipId: string, athleteId: string) => void
 
@@ -1073,14 +1073,17 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const addAthlete = useCallback(
     (input: CreateAthleteInput): Athlete => {
       const now = new Date().toISOString()
+      const role = input.role ?? 'athlete'
+      const isStaff = role === 'staff'
       const athlete: Athlete = {
         id: makeId('ath'),
         championshipId: input.championshipId,
         teamId: input.teamId,
         name: input.name.trim().toUpperCase(),
-        role: input.role ?? 'athlete',
-        shirtNumber: input.shirtNumber,
-        position: input.position?.trim() || undefined,
+        role,
+        shirtNumber: isStaff ? undefined : input.shirtNumber,
+        position: isStaff ? undefined : input.position?.trim() || undefined,
+        staffTitle: isStaff ? input.staffTitle?.trim() || 'Comissão Técnica' : undefined,
         registrationSource: input.registrationSource,
         registeredAt: now,
         baselineGoals: 0,
@@ -1096,12 +1099,16 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       if (isFirebaseConfigured && isAdmin) {
         void upsertAthleteFirestore(athlete).catch((err: unknown) => {
-          const msg = friendlyFirestoreError(err, 'Erro ao salvar atleta no Firestore.')
+          const msg = friendlyFirestoreError(err, 'Erro ao salvar integrante no Firestore.')
           notify(msg, 'error')
         })
       }
 
-      notify(`${athlete.name} inscrito com sucesso.`)
+      notify(
+        isStaff
+          ? `${athlete.name} (${athlete.staffTitle}) adicionado à comissão técnica.`
+          : `${athlete.name} inscrito com sucesso.`,
+      )
       return athlete
     },
     [isAdmin, mutateDataset, notify],
@@ -1111,15 +1118,23 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
     (
       championshipId: string,
       athleteId: string,
-      patch: Partial<Pick<Athlete, 'name' | 'shirtNumber' | 'position' | 'role'>>,
+      patch: Partial<Pick<Athlete, 'name' | 'shirtNumber' | 'position' | 'role' | 'staffTitle'>>,
     ) => {
       const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
       const existing = current?.athletes.find((a) => a.id === athleteId)
       if (!existing) return
+      const nextRole = patch.role ?? existing.role
+      const isStaff = nextRole === 'staff'
       const updated: Athlete = {
         ...existing,
         ...patch,
+        role: nextRole,
         name: patch.name ? patch.name.trim().toUpperCase() : existing.name,
+        shirtNumber: isStaff ? undefined : patch.shirtNumber,
+        position: isStaff ? undefined : patch.position?.trim() || undefined,
+        staffTitle: isStaff
+          ? (patch.staffTitle ?? existing.staffTitle)?.trim() || 'Comissão Técnica'
+          : undefined,
       }
       mutateDataset(championshipId, (ds) => ({
         ...ds,
@@ -1127,11 +1142,11 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       }))
       if (isFirebaseConfigured && isAdmin) {
         void upsertAthleteFirestore(updated).catch((err: unknown) => {
-          const msg = friendlyFirestoreError(err, 'Erro ao atualizar atleta no Firestore.')
+          const msg = friendlyFirestoreError(err, 'Erro ao atualizar cadastro no Firestore.')
           notify(msg, 'error')
         })
       }
-      notify('Cadastro do atleta atualizado.')
+      notify(isStaff ? 'Cadastro da comissão técnica atualizado.' : 'Cadastro do atleta atualizado.')
     },
     [isAdmin, mutateDataset, notify],
   )

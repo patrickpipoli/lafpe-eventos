@@ -256,6 +256,7 @@ export interface CreateAthleteInput {
   role?: MemberRole
   shirtNumber?: number
   position?: string
+  staffTitle?: string
   registrationSource: RegistrationSource
 }
 
