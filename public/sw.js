@@ -1,10 +1,11 @@
-const CACHE_NAME = 'lafpe-pwa-v8'
+const CACHE_NAME = 'lafpe-pwa-v9'
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/lafpe-logo.png',
   '/iguape-brasao.png',
+  '/cajati-brasao.png',
   '/apple-touch-icon.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

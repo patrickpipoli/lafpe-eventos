@@ -8,7 +8,7 @@ import type {
 import { normalizePersonName } from '../utils/rosterMerge'
 
 export const CAJATI_CHAMPIONSHIP_ID = 'camp-mxopi6ch-aojrm'
-export const CAJATI_DEFAULT_LOGO_URL = '/logos/cajati/cajati.png'
+export const CAJATI_DEFAULT_LOGO_URL = '/cajati-brasao.png'
 export const CAJATI_DEFAULT_BRAND_COLORS = {
   primary: '#0F3D8A',
   secondary: '#0B5D36',
