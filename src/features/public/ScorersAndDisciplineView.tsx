@@ -5,9 +5,14 @@ import {
   CheckCircle2,
   ChevronDown,
   Search,
+  Share2,
   ShieldAlert,
 } from 'lucide-react'
 import { FilterChipRail } from '../../components/ui/FilterChipRail'
+import {
+  ShareScorerCardModal,
+  type ShareScorerTarget,
+} from '../../components/ui/ShareScorerCardModal'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { BaselineCardEntry, Team } from '../../types/domain'
@@ -46,6 +51,7 @@ export function ScorersAndDisciplineView({
   const [disciplineFilter, setDisciplineFilter] =
     useState<DisciplineFilter>('suspended')
   const [disciplineSearch, setDisciplineSearch] = useState('')
+  const [shareScorerTarget, setShareScorerTarget] = useState<ShareScorerTarget | null>(null)
 
   const sortedTeams = useMemo(
     () => [...teams].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
@@ -329,13 +335,33 @@ export function ScorersAndDisciplineView({
       {subTab === 'scorers' && (
         <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
           <div className="flex flex-col gap-3 border-b border-border bg-surface/60 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div>
-              <h3 className="text-base font-bold text-ink sm:text-lg">
-                Ranking de Artilharia
-              </h3>
-              <p className="text-xs text-ink-muted">
-                Soma oficial do boletim com os gols lançados nas súmulas.
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:block">
+              <div>
+                <h3 className="text-base font-bold text-ink sm:text-lg">
+                  Ranking de Artilharia
+                </h3>
+                <p className="text-xs text-ink-muted">
+                  Soma oficial do boletim com os gols lançados nas súmulas.
+                </p>
+              </div>
+              {rankedScorers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const top = rankedScorers[0]
+                    setShareScorerTarget({
+                      athlete: top.athlete,
+                      team: top.team,
+                      goals: top.goals,
+                      rank: top.rank,
+                    })
+                  }}
+                  className="ui-press mt-1 inline-flex h-9 items-center gap-1.5 rounded-xl bg-gold-500 px-3 text-xs font-extrabold text-pitch-950 hover:bg-gold-400 sm:mt-2 cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Compartilhar artilheiro</span>
+                </button>
+              )}
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -376,17 +402,20 @@ export function ScorersAndDisciplineView({
             <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums sm:table-auto">
               <thead>
                 <tr className="border-b border-border bg-surface/40 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                  <th className="w-11 py-2.5 pl-3 pr-1.5 text-center sm:w-12 sm:pl-4 sm:pr-2">#</th>
+                  <th className="w-10 py-2.5 pl-3 pr-1 text-center sm:w-12 sm:pl-4 sm:pr-2">#</th>
                   <th className="py-2.5 px-2">Atleta</th>
                   <th className="hidden py-2.5 px-2 sm:table-cell">Equipe</th>
-                  <th className="w-16 py-2.5 pl-1.5 pr-3.5 text-right sm:w-20 sm:pl-2 sm:pr-5">Gols</th>
+                  <th className="w-12 py-2.5 px-1.5 text-right sm:w-16 sm:px-2">Gols</th>
+                  <th className="w-12 py-2.5 pl-1 pr-2.5 text-center sm:w-16 sm:pr-4">
+                    <span className="sr-only">Compartilhar</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70">
                 {filteredScorers.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={4}
+                      colSpan={5}
                       className="px-4 py-8 text-center text-sm text-ink-muted"
                     >
                       Nenhum artilheiro encontrado para o filtro aplicado.
@@ -430,8 +459,26 @@ export function ScorersAndDisciplineView({
                           </span>
                         </button>
                       </td>
-                      <td className="py-3 pl-1.5 pr-3.5 text-right align-middle font-score text-xl font-extrabold text-pitch-800 sm:pl-2 sm:pr-5">
+                      <td className="py-3 px-1.5 text-right align-middle font-score text-xl font-extrabold text-pitch-800 dark:text-gold-400 sm:px-2">
                         {row.goals}
+                      </td>
+                      <td className="py-2 pl-1 pr-2.5 text-center align-middle sm:pr-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShareScorerTarget({
+                              athlete: row.athlete,
+                              team: row.team,
+                              goals: row.goals,
+                              rank: row.rank,
+                            })
+                          }
+                          aria-label={`Compartilhar card de ${formatPersonName(row.athlete.name)}`}
+                          title="Gerar e compartilhar card do artilheiro"
+                          className="ui-press inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gold-500/40 bg-gold-100/70 text-gold-800 hover:bg-gold-500 hover:text-pitch-950 cursor-pointer"
+                        >
+                          <Share2 className="h-4 w-4" />
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -581,6 +628,11 @@ export function ScorersAndDisciplineView({
           )}
         </section>
       )}
+
+      <ShareScorerCardModal
+        target={shareScorerTarget}
+        onClose={() => setShareScorerTarget(null)}
+      />
     </div>
   )
 }
