@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lafpe-pwa-v6'
+const CACHE_NAME = 'lafpe-pwa-v7'
 const APP_SHELL = [
   '/',
   '/index.html',

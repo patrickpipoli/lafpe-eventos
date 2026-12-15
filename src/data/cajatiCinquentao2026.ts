@@ -90,6 +90,7 @@ function parseLine(
 export interface CajatiTeamRosterSpec {
   teamKey: string
   firestoreTeamId: string
+  logoUrl: string
   aliases: string[]
   members: RawCajatiMember[]
 }
@@ -98,6 +99,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'viracopo',
     firestoreTeamId: 'team-mxopi6ch-w79zk',
+    logoUrl: '/logos/cajati/vira-copo.png',
     aliases: ['VIRA COPO', 'VIRACOPO'],
     members: [
       parseLine('ANTONIO OLIMPIO DE OLIVEIRA - 1978 - ELEITOR EM REGISTRO'),
@@ -123,6 +125,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'vila',
     firestoreTeamId: 'team-mxopi6ch-t9w5b',
+    logoUrl: '/logos/cajati/vila.png',
     aliases: ['VILA'],
     members: [
       parseLine('JOSIEL PEDROZO DE ARRUDA - 1978 - FALTA TÍTULO DE ELEITOR'),
@@ -160,6 +163,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'primos',
     firestoreTeamId: 'team-mxopi6ch-tlprd',
+    logoUrl: '/logos/cajati/primos.png',
     aliases: ["PRIMO'S", 'PRIMO’S', 'PRIMOS'],
     members: [
       parseLine('MÁRCIO ANDREY DIAS CARNEIRO – 1978 – ELEITOR EM REGISTRO', { position: 'Goleiro' }),
@@ -199,6 +203,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'lossquecidos',
     firestoreTeamId: 'team-mxopi6ch-sh3c9',
+    logoUrl: '/logos/cajati/los-squecidos.png',
     aliases: ['LOS SQUECIDOS'],
     members: [
       parseLine('OSÉIAS ALVES PACHECO - 1979 - ELEITOR EM ELDORADO', { position: 'Goleiro' }),
@@ -235,6 +240,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'pariquera',
     firestoreTeamId: 'team-mxopi6ch-y8sxo',
+    logoUrl: '/logos/cajati/pariquera-acu.png',
     aliases: ['PARIQUERA-AÇU', 'PARIQUERA ACU'],
     members: [
       parseLine('DANIEL VITAL ROCHA - 1978 - ELEITOR EM PARIQUERA-AÇU'),
@@ -266,6 +272,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'juventude',
     firestoreTeamId: 'team-mxopi6ch-x3pji',
+    logoUrl: '/logos/cajati/juventude.png',
     aliases: ['JUVENTUDE'],
     members: [
       parseLine('EUDES BATISTA – 1978 – ELEITOR EM CAJATI', { position: 'Goleiro' }),
@@ -303,6 +310,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'jacupiranga',
     firestoreTeamId: 'team-mxopi6ch-i9nkp',
+    logoUrl: '/logos/cajati/jacupiranga.png',
     aliases: ['JACUPIRANGA'],
     members: [
       parseLine('VALDECI ANTUNES DE OLIVEIRA – 1978 – ELEITOR EM JACUPIRANGA', { position: 'Goleiro' }),
@@ -338,6 +346,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'cananeia',
     firestoreTeamId: 'team-mxopi6ch-cok8t',
+    logoUrl: '/logos/cajati/cananeia.png',
     aliases: ['CANANÉIA', 'CANANEIA'],
     members: [
       parseLine('VALTER BARRETO - 1978 - ELEITOR EM CANANÉIA', { position: 'Goleiro' }),
@@ -369,6 +378,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'cajati',
     firestoreTeamId: 'team-mxopi6ch-6ms9x',
+    logoUrl: '/logos/cajati/cajati.png',
     aliases: ['CAJATI'],
     members: [
       parseLine('JOBSSON FERREIRA DE CHRISTO – 1980 ELEITOR EM CAJATI', { position: 'Goleiro' }),
@@ -408,6 +418,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'brazanell',
     firestoreTeamId: 'team-mxopi6ch-xax7u',
+    logoUrl: '/logos/cajati/brazanell.png',
     aliases: ['BRAZANELL'],
     members: [
       parseLine('MÁRCIO APARECIDO M. OLIVEIRA - 1979 - ELEITOR EM REGISTRO', { position: 'Goleiro' }),
@@ -457,6 +468,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: '100compromissos',
     firestoreTeamId: 'team-mxopi6ch-g9902',
+    logoUrl: '/logos/cajati/100-compromissos.png',
     aliases: ['100 COMPROMISSOS'],
     members: [
       parseLine('ALBERTINO EMANOEL GOMES DE LIMA - 1980 - ELEITOR EM JUQUIÁ', { position: 'Goleiro' }),
@@ -487,6 +499,7 @@ export const CAJATI_ROSTERS_2026: CajatiTeamRosterSpec[] = [
   {
     teamKey: 'flordavila',
     firestoreTeamId: 'team-mxopi6ch-yxokv',
+    logoUrl: '/logos/cajati/flor-da-vila.png',
     aliases: ['FLOR DA VILA', '60 FLOR DA VILA'],
     members: [
       parseLine('APARECIDO BARBOSA DE OLIVEIRA - 1961 - ELEITOR EM JACUPIRANGA'),
@@ -641,18 +654,31 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
 
   // Map each teamKey -> actual teamId in dataset (matches by Firestore ID or normalized alias)
   const teamIdByKey = new Map<string, string>()
+  const logoByTeamId = new Map<string, string>()
   for (const spec of CAJATI_ROSTERS_2026) {
     const byId = dataset.teams.find((t) => t.id === spec.firestoreTeamId)
     if (byId) {
       teamIdByKey.set(spec.teamKey, byId.id)
+      logoByTeamId.set(byId.id, spec.logoUrl)
       continue
     }
     const aliasSet = new Set(spec.aliases.map((a) => normalizePersonName(a)))
     const byName = dataset.teams.find((t) => aliasSet.has(normalizePersonName(t.name)))
     if (byName) {
       teamIdByKey.set(spec.teamKey, byName.id)
+      logoByTeamId.set(byName.id, spec.logoUrl)
     }
   }
+
+  let updatedTeams = 0
+  const nextTeams = dataset.teams.map((team) => {
+    const defaultLogo = logoByTeamId.get(team.id)
+    if (!team.logoUrl && defaultLogo) {
+      updatedTeams += 1
+      return { ...team, logoUrl: defaultLogo }
+    }
+    return team
+  })
 
   // 1. Merge / deduplicate athletes by (teamId, normalizedName) preserving existing cards/stats
   const nextAthletes = [...dataset.athletes]
@@ -817,12 +843,18 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
       }
     : dataset.championship
 
-  const changed = addedAthletes > 0 || mergedAthletes > 0 || updatedMatches > 0 || needsBulletinMeta
+  const changed =
+    addedAthletes > 0 ||
+    mergedAthletes > 0 ||
+    updatedMatches > 0 ||
+    updatedTeams > 0 ||
+    needsBulletinMeta
 
   return {
     dataset: {
       ...dataset,
       championship: nextChamp,
+      teams: nextTeams,
       athletes: nextAthletes,
       matches: nextMatches,
     },
