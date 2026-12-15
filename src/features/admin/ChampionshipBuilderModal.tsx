@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  Minus,
   Plus,
   Trash2,
   Trophy,
@@ -577,16 +578,16 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
                 const safeBestThird = Math.max(0, Math.min(groups.length, bestThirdPlaceQualifiers))
                 const totalQual = directTotal + safeBestThird
                 return (
-                  <div className="flex flex-col gap-3 rounded-xl border border-gold-500/35 bg-gold-100/45 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 rounded-xl border border-gold-500/40 bg-gold-100/50 p-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold uppercase tracking-wide text-ink">
-                        Melhores 3º colocados (opcional)
+                        Vagas extras — Melhores 3º colocados (opcional)
                       </p>
                       <p className="mt-0.5 text-xs text-ink-muted">
-                        Total no mata-mata:{' '}
+                        Classificados para o mata-mata:{' '}
                         <strong className="font-bold text-ink">
                           {directTotal} direto{directTotal !== 1 ? 's' : ''} + {safeBestThird} melhor
-                          {safeBestThird !== 1 ? 'es' : ''} 3º = {totalQual} classificado
+                          {safeBestThird !== 1 ? 'es' : ''} 3º = {totalQual} vaga
                           {totalQual !== 1 ? 's' : ''}
                         </strong>{' '}
                         {totalQual >= 8
@@ -596,20 +597,40 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
                             : ''}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <label className="text-xs font-semibold text-ink-muted">Vagas extras:</label>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setBestThirdPlaceQualifiers(Math.max(0, safeBestThird - 1))}
+                        disabled={safeBestThird <= 0}
+                        aria-label="Diminuir melhores terceiros"
+                        className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
                       <input
                         type="number"
                         min={0}
                         max={groups.length}
                         value={safeBestThird}
+                        aria-label="Quantidade de melhores terceiros colocados"
                         onChange={(e) =>
                           setBestThirdPlaceQualifiers(
                             Math.max(0, Math.min(groups.length, Number.parseInt(e.target.value, 10) || 0)),
                           )
                         }
-                        className="font-score h-10 w-16 rounded-lg border border-border bg-card text-center text-lg font-bold text-ink tabular-nums focus:border-pitch-700 focus:outline-none"
+                        className="font-score h-10 w-14 rounded-lg border border-border bg-card text-center text-lg font-bold text-ink tabular-nums focus:border-pitch-700 focus:outline-none"
                       />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBestThirdPlaceQualifiers(Math.min(groups.length, safeBestThird + 1))
+                        }
+                        disabled={safeBestThird >= groups.length}
+                        aria-label="Aumentar melhores terceiros"
+                        className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
                 )

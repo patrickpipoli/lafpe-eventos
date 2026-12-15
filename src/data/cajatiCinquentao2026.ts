@@ -8,6 +8,12 @@ import type {
 import { normalizePersonName } from '../utils/rosterMerge'
 
 export const CAJATI_CHAMPIONSHIP_ID = 'camp-mxopi6ch-aojrm'
+export const CAJATI_DEFAULT_LOGO_URL = '/logos/cajati/cajati.png'
+export const CAJATI_DEFAULT_BRAND_COLORS = {
+  primary: '#0F3D8A',
+  secondary: '#0B5D36',
+  accent: '#F5B700',
+} as const
 const CAJATI_BOLETIM_DATE = '2026-12-14'
 const CAJATI_BOLETIM_LABEL = 'Boletim 02 — Copa Cinquentão'
 const CAJATI_SYNC_TS = '2026-12-15T12:00:00.000Z'
@@ -832,13 +838,17 @@ export function mergeCajatiOfficialData(dataset: ChampionshipDataset): CajatiMer
 
   const needsBulletinMeta =
     dataset.championship.bulletinLabel !== CAJATI_BOLETIM_LABEL ||
-    dataset.championship.bulletinDate !== CAJATI_BOLETIM_DATE
+    dataset.championship.bulletinDate !== CAJATI_BOLETIM_DATE ||
+    !dataset.championship.logoUrl ||
+    !dataset.championship.brandColors
 
   const nextChamp = needsBulletinMeta
     ? {
         ...dataset.championship,
         bulletinLabel: CAJATI_BOLETIM_LABEL,
         bulletinDate: CAJATI_BOLETIM_DATE,
+        logoUrl: dataset.championship.logoUrl ?? CAJATI_DEFAULT_LOGO_URL,
+        brandColors: dataset.championship.brandColors ?? { ...CAJATI_DEFAULT_BRAND_COLORS },
         updatedAt: CAJATI_SYNC_TS,
       }
     : dataset.championship

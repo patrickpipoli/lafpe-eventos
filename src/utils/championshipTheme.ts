@@ -20,6 +20,11 @@ export const BRAND_COLOR_PRESETS: BrandColorPreset[] = [
     colors: { primary: '#0A0B0D', secondary: '#1D2027', accent: '#F5C400' },
   },
   {
+    id: 'cajati-oficial',
+    label: 'Cajati Azul, Verde & Ouro',
+    colors: { primary: '#0F3D8A', secondary: '#0B5D36', accent: '#F5B700' },
+  },
+  {
     id: 'cajati-verde',
     label: 'Verde & Dourado',
     colors: { primary: '#0B3B2B', secondary: '#14532D', accent: '#F5C400' },
