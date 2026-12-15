@@ -12,7 +12,11 @@ import { MatchFixtureCard } from '../../components/ui/MatchFixtureCard'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { Match, MatchStage, MatchStatus } from '../../types/domain'
-import { buildTeamMap, computeGroupStandings } from '../../utils/tournamentEngine'
+import {
+  buildTeamMap,
+  computeBestThirdPlaced,
+  computeGroupStandings,
+} from '../../utils/tournamentEngine'
 import { MatchEditModal } from './MatchEditModal'
 
 interface MatchScheduleManagerProps {
@@ -40,7 +44,7 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
   const [editingMatch, setEditingMatch] = useState<Match | null>(null)
 
   // Knockout generator state
-  const [knockoutVenue, setKnockoutVenue] = useState('Estádio Mangueirão')
+  const [knockoutVenue, setKnockoutVenue] = useState(championship.city || 'Estádio Mangueirão')
   const [knockoutStartDate, setKnockoutStartDate] = useState('')
   const [confirmOverwriteKnockout, setConfirmOverwriteKnockout] = useState(false)
 
@@ -69,7 +73,7 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
   const qualifiedPreviewByGroup = useMemo(() => {
     return championship.groups.map((group) => {
       const standings = computeGroupStandings(activeDataset, group.id)
-      const qualified = standings.filter((row) => row.qualified)
+      const qualified = standings.filter((row) => row.qualifiedAs === 'direct')
       const eliminated = standings.filter((row) => !row.qualified)
       return {
         group,
@@ -80,9 +84,21 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
     })
   }, [activeDataset, championship.groups])
 
+  const bestThirdLimit = Math.max(0, championship.rules.bestThirdPlaceQualifiers ?? 0)
+  const bestThirdPreview = useMemo(
+    () => (bestThirdLimit > 0 ? computeBestThirdPlaced(activeDataset) : []),
+    [activeDataset, bestThirdLimit],
+  )
+  const advancingBestThirds = useMemo(
+    () => bestThirdPreview.filter((r) => r.advancesAsBestThird),
+    [bestThirdPreview],
+  )
+
   const totalQualifiedCount = useMemo(
-    () => qualifiedPreviewByGroup.reduce((acc, g) => acc + g.qualified.length, 0),
-    [qualifiedPreviewByGroup],
+    () =>
+      qualifiedPreviewByGroup.reduce((acc, g) => acc + g.qualified.length, 0) +
+      advancingBestThirds.length,
+    [qualifiedPreviewByGroup, advancingBestThirds.length],
   )
 
   const effectiveGroupId = useMemo(() => {
@@ -262,6 +278,52 @@ export function MatchScheduleManager({ onOpenScoresheet }: MatchScheduleManagerP
               )}
             </div>
           ))}
+
+          {/* Best Third-Placed Qualifiers Preview */}
+          {bestThirdLimit > 0 && bestThirdPreview.length > 0 && (
+            <div className="min-w-0 rounded-xl border border-gold-500/40 bg-gold-100/35 p-3.5 md:col-span-2">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <h3 className="truncate text-xs font-bold uppercase tracking-wide text-ink">
+                  Melhores 3º Colocados (vagas extras)
+                </h3>
+                <span className="shrink-0 text-[11px] font-bold text-gold-800 tabular-nums">
+                  {advancingBestThirds.length} de {bestThirdLimit} vaga
+                  {bestThirdLimit !== 1 ? 's' : ''} preenchida
+                  {bestThirdLimit !== 1 ? 's' : ''}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {bestThirdPreview.map((row) => (
+                  <div
+                    key={row.team.id}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
+                      row.advancesAsBestThird
+                        ? 'border-gold-500/50 bg-card'
+                        : 'border-border bg-surface/70 opacity-65'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="font-score w-5 shrink-0 text-center text-sm font-bold text-gold-800 tabular-nums">
+                        {row.thirdRank}º
+                      </span>
+                      <TeamBadge team={row.team} size="xs" />
+                      <div className="min-w-0">
+                        <span className="block truncate text-xs font-bold text-ink">
+                          {row.team.name}
+                        </span>
+                        <span className="block text-[10px] font-semibold text-ink-muted">
+                          {row.groupName} • {row.advancesAsBestThird ? 'Classificado' : 'Fora'}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[11px] font-semibold text-ink-muted tabular-nums">
+                      {row.points} pts
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Existing knockout warning */}

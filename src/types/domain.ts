@@ -49,6 +49,7 @@ export interface ChampionshipRules {
   yellowCardSuspensionLimit: number
   redCardSuspensionGames: number
   qualifiersPerGroupDefault: number
+  bestThirdPlaceQualifiers?: number
 }
 
 export interface RegulationArticle {
@@ -192,6 +193,14 @@ export interface ComputedStandingRow extends OfficialStandingRow {
   team: Team
   position: number
   qualified: boolean
+  qualifiedAs?: 'direct' | 'best_third' | null
+}
+
+export interface BestThirdRow extends ComputedStandingRow {
+  groupId: string
+  groupName: string
+  thirdRank: number
+  advancesAsBestThird: boolean
 }
 
 export interface ComputedScorerRow {
@@ -223,6 +232,7 @@ export interface CreateChampionshipInput {
   contactPhone: string
   logoUrl?: string
   brandColors?: ChampionshipBrandColors
+  bestThirdPlaceQualifiers?: number
   groups: Array<{
     name: string
     qualifiersCount: number
@@ -257,6 +267,9 @@ export interface SaveScoresheetPayload {
 
 export interface UpdateMatchInput {
   roundLabel?: string
+  bracketSlot?: Match['bracketSlot']
+  homeTeamId?: string | null
+  awayTeamId?: string | null
   scheduledDate?: string | null
   scheduledTime?: string | null
   venue?: string

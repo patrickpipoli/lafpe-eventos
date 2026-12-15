@@ -1,6 +1,7 @@
 import type {
   Athlete,
   BaselineCardEntry,
+  BestThirdRow,
   Championship,
   ChampionshipDataset,
   ComputedDisciplineRow,
@@ -14,7 +15,7 @@ export function buildTeamMap(teams: Team[]): Map<string, Team> {
   return new Map(teams.map((t) => [t.id, t]))
 }
 
-export function computeGroupStandings(
+function computeGroupStandingsBase(
   dataset: ChampionshipDataset,
   groupId: string,
 ): ComputedStandingRow[] {
@@ -94,6 +95,71 @@ export function computeGroupStandings(
   return sortAndDecorateStandings(Array.from(rows.values()), teamMap, group.qualifiersCount)
 }
 
+/**
+ * Computes the ranking of 3rd-placed teams across all groups using the exact same
+ * tiebreaker criteria as group standings, marking the top `bestThirdPlaceQualifiers`.
+ */
+export function computeBestThirdPlaced(dataset: ChampionshipDataset): BestThirdRow[] {
+  const limit = Math.max(0, dataset.championship.rules.bestThirdPlaceQualifiers ?? 0)
+  const teamMap = buildTeamMap(dataset.teams)
+
+  const candidates: Array<{
+    groupId: string
+    groupName: string
+    row: ComputedStandingRow
+  }> = []
+
+  for (const group of dataset.championship.groups) {
+    // Only groups whose 3rd place is not already directly qualified compete for best-third spots
+    if (group.qualifiersCount >= 3) continue
+    const rows = computeGroupStandingsBase(dataset, group.id)
+    const third = rows[2]
+    if (!third) continue
+    candidates.push({
+      groupId: group.id,
+      groupName: group.name,
+      row: third,
+    })
+  }
+
+  candidates.sort((a, b) => compareStandingRows(a.row, b.row, teamMap))
+
+  return candidates.map((item, idx) => {
+    const advances = idx < limit
+    return {
+      ...item.row,
+      groupId: item.groupId,
+      groupName: item.groupName,
+      thirdRank: idx + 1,
+      advancesAsBestThird: advances,
+      qualified: advances,
+      qualifiedAs: advances ? 'best_third' : null,
+    }
+  })
+}
+
+export function computeGroupStandings(
+  dataset: ChampionshipDataset,
+  groupId: string,
+): ComputedStandingRow[] {
+  const base = computeGroupStandingsBase(dataset, groupId)
+  const bestThirdLimit = Math.max(0, dataset.championship.rules.bestThirdPlaceQualifiers ?? 0)
+  if (bestThirdLimit <= 0) return base
+
+  const advancingThirdIds = new Set(
+    computeBestThirdPlaced(dataset)
+      .filter((r) => r.advancesAsBestThird)
+      .map((r) => r.teamId),
+  )
+
+  return base.map((row) => {
+    if (!row.qualified && advancingThirdIds.has(row.teamId)) {
+      return { ...row, qualified: true, qualifiedAs: 'best_third' }
+    }
+    return row
+  })
+}
+
 function applyMatchToRows(
   rows: Map<string, Omit<ComputedStandingRow, 'team' | 'position' | 'qualified'>>,
   match: Match,
@@ -141,35 +207,142 @@ function applyMatchToRows(
   }
 }
 
+export function compareStandingRows(
+  a: Omit<ComputedStandingRow, 'team' | 'position' | 'qualified' | 'qualifiedAs'>,
+  b: Omit<ComputedStandingRow, 'team' | 'position' | 'qualified' | 'qualifiedAs'>,
+  teamMap: Map<string, Team>,
+): number {
+  if (b.points !== a.points) return b.points - a.points
+  if (b.wins !== a.wins) return b.wins - a.wins
+  if (b.goalDiff !== a.goalDiff) return b.goalDiff - a.goalDiff
+  if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor
+  if (a.redCards !== b.redCards) return a.redCards - b.redCards
+  if (a.yellowCards !== b.yellowCards) return a.yellowCards - b.yellowCards
+  const teamA = teamMap.get(a.teamId)?.name ?? a.teamId
+  const teamB = teamMap.get(b.teamId)?.name ?? b.teamId
+  return teamA.localeCompare(teamB, 'pt-BR')
+}
+
 function sortAndDecorateStandings(
-  rawRows: Array<Omit<ComputedStandingRow, 'team' | 'position' | 'qualified'>>,
+  rawRows: Array<Omit<ComputedStandingRow, 'team' | 'position' | 'qualified' | 'qualifiedAs'>>,
   teamMap: Map<string, Team>,
   qualifiersCount: number,
 ): ComputedStandingRow[] {
-  const sorted = [...rawRows].sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points
-    if (b.wins !== a.wins) return b.wins - a.wins
-    if (b.goalDiff !== a.goalDiff) return b.goalDiff - a.goalDiff
-    if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor
-    if (a.redCards !== b.redCards) return a.redCards - b.redCards
-    if (a.yellowCards !== b.yellowCards) return a.yellowCards - b.yellowCards
-    const teamA = teamMap.get(a.teamId)?.name ?? a.teamId
-    const teamB = teamMap.get(b.teamId)?.name ?? b.teamId
-    return teamA.localeCompare(teamB, 'pt-BR')
-  })
+  const sorted = [...rawRows].sort((a, b) => compareStandingRows(a, b, teamMap))
 
   return sorted
-    .map((row, index) => {
+    .map<ComputedStandingRow | null>((row, index) => {
       const team = teamMap.get(row.teamId)
       if (!team) return null
+      const direct = index < qualifiersCount
       return {
         ...row,
         team,
         position: index + 1,
-        qualified: index < qualifiersCount,
+        qualified: direct,
+        qualifiedAs: direct ? 'direct' : null,
       }
     })
     .filter((r): r is ComputedStandingRow => r !== null)
+}
+
+export interface KnockoutSeedEntry {
+  teamId: string
+  groupId: string
+  position: number
+  qualifiedAs: 'direct' | 'best_third'
+  row: ComputedStandingRow
+}
+
+/**
+ * Pairs 8 qualified teams into 4 Quarter-Final matchups (QF1..QF4) while
+ * respecting classic 2-group 4+4 crossings and avoiding same-group rematches
+ * in multi-group (e.g., 3 groups: 6 direct + 2 best thirds) formats.
+ */
+export function buildQuarterFinalPairs(
+  dataset: ChampionshipDataset,
+): Array<['QF1' | 'QF2' | 'QF3' | 'QF4', string, string]> {
+  const teamMap = buildTeamMap(dataset.teams)
+  const groups = dataset.championship.groups
+  const directByGroup = groups.map((g) => ({
+    groupId: g.id,
+    rows: computeGroupStandingsBase(dataset, g.id).filter((r) => r.qualified),
+  }))
+
+  // Classic 2 groups × 4 qualifiers (Iguape format)
+  if (
+    directByGroup.length === 2 &&
+    directByGroup[0].rows.length >= 4 &&
+    directByGroup[1].rows.length >= 4 &&
+    (dataset.championship.rules.bestThirdPlaceQualifiers ?? 0) === 0
+  ) {
+    const g1 = directByGroup[0].rows
+    const g2 = directByGroup[1].rows
+    return [
+      ['QF1', g1[3].team.id, g2[0].team.id],
+      ['QF2', g1[2].team.id, g2[1].team.id],
+      ['QF3', g1[1].team.id, g2[2].team.id],
+      ['QF4', g1[0].team.id, g2[3].team.id],
+    ]
+  }
+
+  // General flexible seeding: 1st-placed teams ranked -> 2nd-placed ranked -> best thirds ranked -> others
+  const pool: KnockoutSeedEntry[] = []
+  for (const g of directByGroup) {
+    for (const r of g.rows) {
+      pool.push({
+        teamId: r.team.id,
+        groupId: g.groupId,
+        position: r.position,
+        qualifiedAs: 'direct',
+        row: r,
+      })
+    }
+  }
+  const bestThirds = computeBestThirdPlaced(dataset).filter((r) => r.advancesAsBestThird)
+  for (const bt of bestThirds) {
+    if (pool.some((p) => p.teamId === bt.teamId)) continue
+    pool.push({
+      teamId: bt.teamId,
+      groupId: bt.groupId,
+      position: bt.position,
+      qualifiedAs: 'best_third',
+      row: bt,
+    })
+  }
+
+  // Order by position tier (1st, 2nd, 3rd...) then campaign strength
+  pool.sort((a, b) => {
+    if (a.position !== b.position) return a.position - b.position
+    return compareStandingRows(a.row, b.row, teamMap)
+  })
+
+  const top8 = pool.slice(0, 8)
+  if (top8.length < 8) return []
+
+  const potHigh = top8.slice(0, 4) // Seeds 1..4 (e.g. 3 group winners + best 2nd)
+  const potLow = top8.slice(4, 8).reverse() // Seeds 8, 7, 6, 5 (e.g. T2, T1, R3, R2)
+
+  // Try to avoid same-group clashes by swapping within potLow when possible
+  for (let i = 0; i < 4; i++) {
+    if (potHigh[i].groupId === potLow[i].groupId) {
+      for (let j = 0; j < 4; j++) {
+        if (
+          j !== i &&
+          potHigh[i].groupId !== potLow[j].groupId &&
+          potHigh[j].groupId !== potLow[i].groupId
+        ) {
+          const tmp = potLow[i]
+          potLow[i] = potLow[j]
+          potLow[j] = tmp
+          break
+        }
+      }
+    }
+  }
+
+  const slots: Array<'QF1' | 'QF2' | 'QF3' | 'QF4'> = ['QF1', 'QF2', 'QF3', 'QF4']
+  return slots.map((slot, idx) => [slot, potHigh[idx].teamId, potLow[idx].teamId])
 }
 
 export function computeTopScorers(dataset: ChampionshipDataset): {

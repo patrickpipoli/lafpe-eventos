@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AlertTriangle, Calendar, Clock, MapPin, Save, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, Calendar, Clock, MapPin, Save, X } from 'lucide-react'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useChampionship } from '../../context/ChampionshipContext'
 import type { Match, MatchStatus, Team } from '../../types/domain'
@@ -32,8 +32,11 @@ export function MatchEditModal({
   awayTeam,
   onClose,
 }: MatchEditModalProps) {
-  const { updateMatch } = useChampionship()
+  const { activeDataset, updateMatch } = useChampionship()
+  const allTeams = activeDataset.teams
 
+  const [homeTeamId, setHomeTeamId] = useState<string>(match.homeTeamId ?? '')
+  const [awayTeamId, setAwayTeamId] = useState<string>(match.awayTeamId ?? '')
   const [roundLabel, setRoundLabel] = useState(match.roundLabel)
   const [scheduledDate, setScheduledDate] = useState(match.scheduledDate ?? '')
   const [scheduledTime, setScheduledTime] = useState(match.scheduledTime ?? '')
@@ -98,6 +101,8 @@ export function MatchEditModal({
 
     updateMatch(match.championshipId, match.id, {
       roundLabel: roundLabel.trim() || match.roundLabel,
+      homeTeamId: homeTeamId || null,
+      awayTeamId: awayTeamId || null,
       scheduledDate: scheduledDate.trim() || null,
       scheduledTime: cleanTime,
       venue: venue.trim() || match.venue,
@@ -201,6 +206,59 @@ export function MatchEditModal({
                   </button>
                 )
               })}
+            </div>
+          </div>
+
+          {/* Teams / Matchup Order Adjustment (allows reordering any knockout or group fixture) */}
+          <div className="rounded-xl border border-border bg-card p-3.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                Confronto (mandante × visitante)
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const prevHome = homeTeamId
+                  setHomeTeamId(awayTeamId)
+                  setAwayTeamId(prevHome)
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-pitch-800 hover:underline dark:text-gold-400 cursor-pointer"
+              >
+                <ArrowLeftRight className="h-3 w-3" />
+                Inverter mando
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-[11px] font-semibold text-ink-muted">Mandante</span>
+                <select
+                  value={homeTeamId}
+                  onChange={(e) => setHomeTeamId(e.target.value)}
+                  className="select-clean h-10 w-full rounded-lg border border-border bg-surface px-3 text-xs font-bold text-ink focus:border-pitch-700 focus:outline-none"
+                >
+                  <option value="">{match.homePlaceholder ?? 'A definir'}</option>
+                  {allTeams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] font-semibold text-ink-muted">Visitante</span>
+                <select
+                  value={awayTeamId}
+                  onChange={(e) => setAwayTeamId(e.target.value)}
+                  className="select-clean h-10 w-full rounded-lg border border-border bg-surface px-3 text-xs font-bold text-ink focus:border-pitch-700 focus:outline-none"
+                >
+                  <option value="">{match.awayPlaceholder ?? 'A definir'}</option>
+                  {allTeams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
           </div>
 

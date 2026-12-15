@@ -32,6 +32,7 @@ import type {
   ChampionshipBrandColors,
   ChampionshipDataset,
   ChampionshipRegulation,
+  ChampionshipRules,
   CreateAthleteInput,
   CreateChampionshipInput,
   FirebaseConnectionInfo,
@@ -45,6 +46,8 @@ import type {
 import { mergeOfficialIguapeUpdates } from '../utils/rosterMerge'
 import { friendlyFirestoreError } from '../utils/firestoreErrors'
 import {
+  buildQuarterFinalPairs,
+  computeBestThirdPlaced,
   computeGroupStandings,
   makeShortName,
   propagateKnockoutBracket,
@@ -84,6 +87,10 @@ interface ChampionshipContextValue {
   updateChampionshipIdentity: (
     championshipId: string,
     patch: { logoUrl?: string | null; brandColors?: ChampionshipBrandColors | null },
+  ) => void
+  updateChampionshipRules: (
+    championshipId: string,
+    patch: Partial<ChampionshipRules>,
   ) => void
   updateGroupConfig: (
     championshipId: string,
@@ -478,6 +485,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             yellowCardSuspensionLimit: 3,
             redCardSuspensionGames: 1,
             qualifiersPerGroupDefault: groups[0]?.qualifiersCount ?? 4,
+            bestThirdPlaceQualifiers: Math.max(0, input.bestThirdPlaceQualifiers ?? 0),
           },
           groups,
           standingsMode: 'computed',
@@ -545,6 +553,33 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
         })
       }
       notify('Identidade visual do campeonato atualizada.')
+    },
+    [isAdmin, mutateDataset, notify],
+  )
+
+  const updateChampionshipRules = useCallback(
+    (championshipId: string, patch: Partial<ChampionshipRules>) => {
+      const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
+      if (!current) return
+      const updatedChamp: ChampionshipDataset['championship'] = {
+        ...current.championship,
+        rules: {
+          ...current.championship.rules,
+          ...patch,
+        },
+        updatedAt: new Date().toISOString(),
+      }
+      mutateDataset(championshipId, (ds) => ({
+        ...ds,
+        championship: updatedChamp,
+      }))
+      if (isFirebaseConfigured && isAdmin) {
+        void upsertChampionshipFirestore(updatedChamp).catch((err: unknown) => {
+          const msg = friendlyFirestoreError(err, 'Erro ao atualizar regras no Firestore.')
+          notify(msg, 'error')
+        })
+      }
+      notify('Critérios de classificação atualizados.')
     },
     [isAdmin, mutateDataset, notify],
   )
@@ -729,14 +764,15 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
   const generateKnockoutStage = useCallback(
     (championshipId: string, venue: string, startDate: string) => {
-      const ds = datasets.find((d) => d.championship.id === championshipId)
+      const ds = datasetsRef.current.find((d) => d.championship.id === championshipId)
       if (!ds) return
 
       const qualifiedByGroup = ds.championship.groups.map((g) =>
-        computeGroupStandings(ds, g.id).filter((row) => row.qualified),
+        computeGroupStandings(ds, g.id).filter((row) => row.qualifiedAs === 'direct' || (row.qualified && row.qualifiedAs !== 'best_third')),
       )
+      const bestThirds = computeBestThirdPlaced(ds).filter((r) => r.advancesAsBestThird)
 
-      const allQualified = qualifiedByGroup.flat()
+      const allQualified = [...qualifiedByGroup.flat(), ...bestThirds]
       if (allQualified.length < 2) {
         notify('Cadastre equipes suficientes para gerar o mata-mata.', 'error')
         return
@@ -745,17 +781,11 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       const now = new Date().toISOString()
       const newMatches: Match[] = []
 
-      // Standard cross-group pairing when 2 groups with 4 qualifiers each (Quarter-Finals)
-      if (qualifiedByGroup.length === 2 && qualifiedByGroup[0].length >= 4 && qualifiedByGroup[1].length >= 4) {
-        const g1 = qualifiedByGroup[0]
-        const g2 = qualifiedByGroup[1]
-        const pairs: Array<['QF1' | 'QF2' | 'QF3' | 'QF4', string, string, string]> = [
-          ['QF1', g1[3].team.id, g2[0].team.id, '14:00'],
-          ['QF2', g1[2].team.id, g2[1].team.id, '16:00'],
-          ['QF3', g1[1].team.id, g2[2].team.id, '18:00'],
-          ['QF4', g1[0].team.id, g2[3].team.id, '20:00'],
-        ]
-        pairs.forEach(([slot, homeId, awayId, time], idx) => {
+      // Quarter-Finals (8+ qualifiers: supports 2 groups 4+4, 3 groups 2+2+2+2 best thirds, 4 groups 2+2+2+2, etc.)
+      const qfPairs = allQualified.length >= 8 ? buildQuarterFinalPairs(ds) : []
+      if (qfPairs.length === 4) {
+        const defaultTimes = ['14:00', '16:00', '18:00', '20:00']
+        qfPairs.forEach(([slot, homeId, awayId], idx) => {
           newMatches.push({
             id: makeId(`ko-${slot.toLowerCase()}`),
             championshipId,
@@ -767,7 +797,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             homeScore: null,
             awayScore: null,
             scheduledDate: startDate || null,
-            scheduledTime: time,
+            scheduledTime: defaultTimes[idx] ?? '15:00',
             venue: venue || ds.championship.city,
             status: 'scheduled',
             events: [],
@@ -943,7 +973,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       notify(`Chaveamento do mata-mata gerado com ${newMatches.length} jogo(s).`)
     },
-    [datasets, isAdmin, mutateDataset, notify],
+    [isAdmin, mutateDataset, notify],
   )
 
   const addAthlete = useCallback(
@@ -1095,6 +1125,12 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
             patch.roundLabel !== undefined
               ? patch.roundLabel.trim() || m.roundLabel
               : m.roundLabel,
+          bracketSlot:
+            patch.bracketSlot !== undefined ? patch.bracketSlot : m.bracketSlot,
+          homeTeamId:
+            patch.homeTeamId !== undefined ? patch.homeTeamId : m.homeTeamId,
+          awayTeamId:
+            patch.awayTeamId !== undefined ? patch.awayTeamId : m.awayTeamId,
           scheduledDate:
             patch.scheduledDate !== undefined ? patch.scheduledDate || null : m.scheduledDate,
           scheduledTime: normalizedTime,
@@ -1367,6 +1403,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       notify,
       createChampionship,
       updateChampionshipIdentity,
+      updateChampionshipRules,
       updateGroupConfig,
       addGroupToChampionship,
       addTeamToGroup,
@@ -1393,6 +1430,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       notify,
       createChampionship,
       updateChampionshipIdentity,
+      updateChampionshipRules,
       updateGroupConfig,
       addGroupToChampionship,
       addTeamToGroup,

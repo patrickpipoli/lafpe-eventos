@@ -84,6 +84,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
   const [contactPhone, setContactPhone] = useState('(13) 99772-7919')
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [brandColors, setBrandColors] = useState<ChampionshipBrandColors>(DEFAULT_BRAND_COLORS)
+  const [bestThirdPlaceQualifiers, setBestThirdPlaceQualifiers] = useState(0)
   const [groups, setGroups] = useState<DraftGroup[]>(() => createInitialGroups())
   const [error, setError] = useState<string | null>(null)
 
@@ -108,6 +109,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
     setContactPhone('(13) 99772-7919')
     setLogoUrl(null)
     setBrandColors(DEFAULT_BRAND_COLORS)
+    setBestThirdPlaceQualifiers(0)
     setGroups(createInitialGroups())
     setError(null)
   }
@@ -349,6 +351,7 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
       contactPhone: contactPhone.trim() || '(13) 99772-7919',
       ...(logoUrl ? { logoUrl } : {}),
       brandColors,
+      bestThirdPlaceQualifiers: Math.max(0, Math.min(groups.length, bestThirdPlaceQualifiers)),
       groups: groups.map((grp) => {
         const filledTeams = grp.teams.filter((t) => t.name.trim().length > 0)
         return {
@@ -567,6 +570,50 @@ export function ChampionshipBuilderModal({ open, onClose }: ChampionshipBuilderM
                   Adicionar grupo
                 </button>
               </div>
+
+              {/* Flexible Best Third-Placed Qualifiers Bar */}
+              {(() => {
+                const directTotal = groups.reduce((acc, g) => acc + Math.max(1, g.qualifiersCount), 0)
+                const safeBestThird = Math.max(0, Math.min(groups.length, bestThirdPlaceQualifiers))
+                const totalQual = directTotal + safeBestThird
+                return (
+                  <div className="flex flex-col gap-3 rounded-xl border border-gold-500/35 bg-gold-100/45 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold uppercase tracking-wide text-ink">
+                        Melhores 3º colocados (opcional)
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        Total no mata-mata:{' '}
+                        <strong className="font-bold text-ink">
+                          {directTotal} direto{directTotal !== 1 ? 's' : ''} + {safeBestThird} melhor
+                          {safeBestThird !== 1 ? 'es' : ''} 3º = {totalQual} classificado
+                          {totalQual !== 1 ? 's' : ''}
+                        </strong>{' '}
+                        {totalQual >= 8
+                          ? '(fecha Quartas de Final)'
+                          : totalQual >= 4
+                            ? '(fecha Semifinais)'
+                            : ''}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <label className="text-xs font-semibold text-ink-muted">Vagas extras:</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={groups.length}
+                        value={safeBestThird}
+                        onChange={(e) =>
+                          setBestThirdPlaceQualifiers(
+                            Math.max(0, Math.min(groups.length, Number.parseInt(e.target.value, 10) || 0)),
+                          )
+                        }
+                        className="font-score h-10 w-16 rounded-lg border border-border bg-card text-center text-lg font-bold text-ink tabular-nums focus:border-pitch-700 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )
+              })()}
 
               <div className="space-y-4">
                 {groups.map((grp, groupIdx) => {

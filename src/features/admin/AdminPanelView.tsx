@@ -68,6 +68,7 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
     activeDataset,
     connection,
     updateChampionshipIdentity,
+    updateChampionshipRules,
     updateGroupConfig,
     addGroupToChampionship,
     addTeamToGroup,
@@ -480,6 +481,69 @@ export function AdminPanelView({ onOpenScoresheet }: AdminPanelViewProps) {
                 <span>Novo campeonato</span>
               </button>
             </div>
+
+            {/* Extra Spots: Best Third-Placed Qualifiers (flexible bracket completion) */}
+            {(() => {
+              const directTotal = championship.groups.reduce((acc, g) => acc + g.qualifiersCount, 0)
+              const bestThirds = Math.max(0, championship.rules.bestThirdPlaceQualifiers ?? 0)
+              const maxThirds = Math.max(0, championship.groups.length)
+              const totalClassificados = directTotal + bestThirds
+              const phaseHint =
+                totalClassificados >= 8
+                  ? 'Quartas de Final (8 vagas)'
+                  : totalClassificados >= 4
+                    ? 'Semifinais (4 vagas)'
+                    : 'Final direta'
+
+              return (
+                <div className="mt-4 flex flex-col gap-3 rounded-xl border border-gold-500/35 bg-gold-100/45 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold uppercase tracking-wide text-ink">
+                      Vagas extras — Melhores 3º colocados
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      {directTotal} direto{directTotal !== 1 ? 's' : ''} + {bestThirds} melhor
+                      {bestThirds !== 1 ? 'es' : ''} 3º ={' '}
+                      <strong className="font-bold text-ink">
+                        {totalClassificados} classificado{totalClassificados !== 1 ? 's' : ''}
+                      </strong>{' '}
+                      ({phaseHint})
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateChampionshipRules(championship.id, {
+                          bestThirdPlaceQualifiers: Math.max(0, bestThirds - 1),
+                        })
+                      }
+                      disabled={bestThirds <= 0}
+                      className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                      aria-label="Diminuir vagas de melhores terceiros"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <span className="font-score flex h-10 w-12 items-center justify-center rounded-lg border border-border bg-card text-xl font-bold text-ink tabular-nums">
+                      {bestThirds}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateChampionshipRules(championship.id, {
+                          bestThirdPlaceQualifiers: Math.min(maxThirds, bestThirds + 1),
+                        })
+                      }
+                      disabled={bestThirds >= maxThirds}
+                      className="ui-press flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-pitch-700 disabled:opacity-40 cursor-pointer"
+                      aria-label="Aumentar vagas de melhores terceiros"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )
+            })()}
 
             {/* Groups Grid */}
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
