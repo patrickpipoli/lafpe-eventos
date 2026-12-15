@@ -3,9 +3,11 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  onSnapshot,
   setDoc,
   writeBatch,
   type DocumentData,
+  type Unsubscribe,
 } from 'firebase/firestore'
 import { BOLETIM_16_CHAMPIONSHIP_ID, createBoletim16Dataset } from '../data/boletim16'
 import { OFFICIAL_ROSTERS_2026 } from '../data/officialRosters2026'
@@ -290,6 +292,36 @@ export async function fetchDatasetsFromFirestore(options?: {
   } finally {
     inFlightFetch = null
   }
+}
+
+/**
+ * Targeted real-time listener EXCLUSIVELY on `championships/{championshipId}/matches`
+ * so live scores, goals, cards, and match status updates appear instantly for active viewers
+ * without subscribing to `athletes`, `teams`, or other championships.
+ *
+ * Callers MUST unsubscribe immediately when switching championships, unmounting,
+ * or when `document.visibilityState === 'hidden'`.
+ */
+export function subscribeToChampionshipMatches(
+  championshipId: string,
+  onMatches: (matches: Match[], meta: { fromCache: boolean }) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const { db } = getFirebaseServices()
+  if (!isFirebaseConfigured || !db || !championshipId) {
+    return () => {}
+  }
+
+  return onSnapshot(
+    collection(db, 'championships', championshipId, 'matches'),
+    (snap) => {
+      const matches = snap.docs.map((d) => d.data() as Match)
+      onMatches(matches, { fromCache: snap.metadata.fromCache })
+    },
+    (err) => {
+      onError?.(err instanceof Error ? err : new Error(String(err)))
+    },
+  )
 }
 
 /**

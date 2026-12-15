@@ -21,6 +21,7 @@ import {
   removeAthleteFirestore,
   resetLocalToBoletim16,
   saveLocalDatasets,
+  subscribeToChampionshipMatches,
   syncDatasetToFirestore,
   upsertAthleteFirestore,
   upsertAthletesBatchFirestore,
@@ -149,6 +150,16 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
+function buildMatchesFingerprint(matches: Match[]): string {
+  return matches
+    .map(
+      (m) =>
+        `${m.id}|${m.updatedAt}|${m.status}|${m.homeScore ?? 'n'}:${m.awayScore ?? 'n'}|${m.homePenalties ?? 'n'}:${m.awayPenalties ?? 'n'}|${m.events.length}|${m.scheduledDate ?? ''}|${m.scheduledTime ?? ''}|${m.venue ?? ''}`,
+    )
+    .sort()
+    .join(';')
+}
+
 export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const { user, isAdmin } = useAuth()
   const [datasets, setDatasets] = useState<ChampionshipDataset[]>(() => loadLocalDatasets())
@@ -159,6 +170,9 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [refreshing, setRefreshing] = useState(false)
   const lastManualRefreshRef = useRef(0)
+  const [isDocumentVisible, setIsDocumentVisible] = useState<boolean>(() =>
+    typeof document === 'undefined' ? true : document.visibilityState === 'visible',
+  )
   const [connectionState, setConnection] = useState<Omit<FirebaseConnectionInfo, 'authStatus'>>({
     configured: isFirebaseConfigured,
     projectId: configuredFirebaseProjectId,
@@ -279,6 +293,99 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [applyRemoteDatasets])
+
+  // Track page/PWA foreground visibility so live match listeners stop immediately in background
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const handleVisibilityChange = () => {
+      setIsDocumentVisible(document.visibilityState === 'visible')
+    }
+    const handlePageHide = () => setIsDocumentVisible(false)
+    const handlePageShow = () => {
+      setIsDocumentVisible(document.visibilityState === 'visible')
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('pagehide', handlePageHide)
+    window.addEventListener('pageshow', handlePageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('pagehide', handlePageHide)
+      window.removeEventListener('pageshow', handlePageShow)
+    }
+  }, [])
+
+  // Targeted real-time listener EXCLUSIVELY on `matches` of the active championship
+  // while the page is visible. Immediately unsubscribes on championship switch, unmount,
+  // or when the tab/PWA goes to background (`visibilityState === 'hidden'`).
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isDocumentVisible || !activeChampionshipId) return
+
+    const unsubscribe = subscribeToChampionshipMatches(
+      activeChampionshipId,
+      (remoteMatches, meta) => {
+        if (remoteMatches.length === 0) return
+
+        setDatasets((prev) => {
+          let changed = false
+          const next = prev.map((ds) => {
+            if (ds.championship.id !== activeChampionshipId) return ds
+
+            let candidateMatches = remoteMatches
+            if (isCajatiChampionship(ds.championship)) {
+              const hasStrayMangueirao = remoteMatches.some((m) => /mangueir/i.test(m.venue ?? ''))
+              const hasStaleSemis =
+                !remoteMatches.some((m) => m.stage === 'quarter_final') &&
+                remoteMatches.some(
+                  (m) =>
+                    (m.stage === 'semi_final' || m.stage === 'final') &&
+                    m.status === 'scheduled' &&
+                    m.events.length === 0,
+                )
+              if (hasStrayMangueirao || hasStaleSemis) {
+                candidateMatches = mergeCajatiOfficialData({
+                  ...ds,
+                  matches: remoteMatches,
+                }).dataset.matches
+              }
+            }
+
+            if (buildMatchesFingerprint(ds.matches) === buildMatchesFingerprint(candidateMatches)) {
+              return ds
+            }
+            changed = true
+            return {
+              ...ds,
+              matches: candidateMatches,
+            }
+          })
+          return changed ? next : prev
+        })
+
+        if (!meta.fromCache) {
+          setConnection((prev) => ({
+            ...prev,
+            mode: 'firestore',
+            lastSyncAt: new Date().toISOString(),
+            lastError: null,
+          }))
+        }
+      },
+      (err) => {
+        const msg = friendlyFirestoreError(
+          err,
+          'Falha na atualização ao vivo dos jogos. Exibindo dados em cache.',
+        )
+        setConnection((prev) => ({
+          ...prev,
+          lastError: msg,
+        }))
+      },
+    )
+
+    return () => {
+      unsubscribe()
+    }
+  }, [activeChampionshipId, isDocumentVisible])
 
   const refreshFromFirestore = useCallback(async () => {
     if (!isFirebaseConfigured) return
