@@ -4,7 +4,9 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  query,
   setDoc,
+  where,
   writeBatch,
   type DocumentData,
   type Unsubscribe,
@@ -15,6 +17,7 @@ import type {
   Athlete,
   Championship,
   ChampionshipDataset,
+  GalleryPhoto,
   Match,
   Team,
 } from '../types/domain'
@@ -516,4 +519,114 @@ export async function deleteMatchesBatchFirestore(
     }
     await batch.commit()
   }
+}
+
+// ============================================================================
+// Round-separated Championship Gallery (`championships/{id}/gallery`)
+// On-demand `getDocs` filtered by `roundKey` with 5-minute in-memory cache
+// (zero `onSnapshot`, zero full-gallery reads, zero base64 in root doc).
+// ============================================================================
+
+const GALLERY_CACHE_TTL_MS = 5 * 60 * 1000
+const galleryMemoryCache = new Map<string, { photos: GalleryPhoto[]; fetchedAt: number }>()
+const galleryInFlight = new Map<string, Promise<GalleryPhoto[]>>()
+
+function galleryCacheKey(championshipId: string, roundKey: string): string {
+  return `${championshipId}::${roundKey}`
+}
+
+function sanitizeGalleryPhotoForFirestore(photo: GalleryPhoto): DocumentData {
+  const cleaned = stripUndefinedDeep({
+    id: photo.id,
+    championshipId: photo.championshipId,
+    roundKey: photo.roundKey.trim(),
+    roundLabel: photo.roundLabel.trim(),
+    stage: photo.stage,
+    matchId: photo.matchId?.trim() || undefined,
+    matchLabel: photo.matchLabel?.trim() || undefined,
+    url: photo.url.trim(),
+    caption: photo.caption?.trim() || undefined,
+    credit: photo.credit?.trim() || undefined,
+    createdAt: photo.createdAt,
+  })
+  return cleaned as unknown as DocumentData
+}
+
+export async function fetchGalleryRoundFromFirestore(
+  championshipId: string,
+  roundKey: string,
+  options?: { force?: boolean },
+): Promise<{ photos: GalleryPhoto[]; fromCache: boolean }> {
+  const key = galleryCacheKey(championshipId, roundKey)
+  const cached = galleryMemoryCache.get(key)
+  const force = Boolean(options?.force)
+
+  if (!force && cached && Date.now() - cached.fetchedAt < GALLERY_CACHE_TTL_MS) {
+    return { photos: cached.photos, fromCache: true }
+  }
+
+  const { db } = getFirebaseServices()
+  if (!isFirebaseConfigured || !db) {
+    return { photos: cached?.photos ?? [], fromCache: true }
+  }
+
+  const pending = galleryInFlight.get(key)
+  if (pending) {
+    const photos = await pending
+    return { photos, fromCache: false }
+  }
+
+  const task = (async () => {
+    const q = query(
+      collection(db, 'championships', championshipId, 'gallery'),
+      where('roundKey', '==', roundKey),
+    )
+    const snap = await getDocs(q)
+    const photos = snap.docs
+      .map((d) => d.data() as GalleryPhoto)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    galleryMemoryCache.set(key, { photos, fetchedAt: Date.now() })
+    return photos
+  })()
+
+  galleryInFlight.set(key, task)
+  try {
+    const photos = await task
+    return { photos, fromCache: false }
+  } finally {
+    galleryInFlight.delete(key)
+  }
+}
+
+export async function addGalleryPhotoFirestore(photo: GalleryPhoto): Promise<void> {
+  const { db } = getFirebaseServices()
+  if (isFirebaseConfigured && db) {
+    await setDoc(
+      doc(db, 'championships', photo.championshipId, 'gallery', photo.id),
+      sanitizeGalleryPhotoForFirestore(photo),
+    )
+  }
+  const key = galleryCacheKey(photo.championshipId, photo.roundKey)
+  const existing = galleryMemoryCache.get(key)?.photos ?? []
+  galleryMemoryCache.set(key, {
+    photos: [photo, ...existing.filter((p) => p.id !== photo.id)],
+    fetchedAt: Date.now(),
+  })
+}
+
+export async function removeGalleryPhotoFirestore(
+  championshipId: string,
+  roundKey: string,
+  photoId: string,
+): Promise<void> {
+  const { db } = getFirebaseServices()
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, 'championships', championshipId, 'gallery', photoId))
+  }
+  const key = galleryCacheKey(championshipId, roundKey)
+  const existing = galleryMemoryCache.get(key)?.photos ?? []
+  galleryMemoryCache.set(key, {
+    photos: existing.filter((p) => p.id !== photoId),
+    fetchedAt: Date.now(),
+  })
 }

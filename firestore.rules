@@ -63,6 +63,19 @@ rules_version = '2';
 //     homeScore, awayScore, homePenalties, awayPenalties, scheduledDate, scheduledTime,
 //     notes, updatedAt
 //
+// Subcollection: championships/{championshipId}/gallery/{photoId}
+// Document ID: photoId (must match `id` field)
+// Access: Public read (on-demand round gallery); create/update/delete by LAFPE admins only.
+// Core Validated Fields:
+//   - id: string (required, 1..160 chars, == photoId, immutable)
+//   - championshipId: string (required, 1..160 chars, == championshipId, immutable)
+//   - roundKey: string (required, 1..80 chars)
+//   - roundLabel: string (required, 1..120 chars)
+//   - url: string (required, 1..250000 chars; supports https:// URLs and compressed data URLs)
+//   - createdAt: string (required, 1..64 chars, immutable)
+// Optional Admin-Managed Fields (validated if present):
+//   - stage (<= 64), matchId (<= 160), matchLabel (<= 200), caption (<= 500), credit (<= 160)
+//
 // Collection: admins/{userId}
 // Document ID: Firebase Auth UID of an authorized LAFPE administrator
 // Access: Only `get` by the authenticated owner (`uid == userId`).
@@ -117,6 +130,12 @@ service cloud.firestore {
 
     function isValidList(val, maxSize) {
       return val is list && val.size() <= maxSize;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
     }
 
     // ===============================================================
@@ -202,6 +221,30 @@ service cloud.firestore {
         isNonEmptyString(data.venue, 1, 200);
     }
 
+    function isValidGalleryPhoto(data, championshipId, photoId) {
+      return hasRequiredFields(data, [
+          'id',
+          'championshipId',
+          'roundKey',
+          'roundLabel',
+          'url',
+          'createdAt'
+        ]) &&
+        isNonEmptyString(data.id, 1, 160) &&
+        data.id == photoId &&
+        isNonEmptyString(data.championshipId, 1, 160) &&
+        data.championshipId == championshipId &&
+        isNonEmptyString(data.roundKey, 1, 80) &&
+        isNonEmptyString(data.roundLabel, 1, 120) &&
+        isNonEmptyString(data.url, 1, 250000) &&
+        isNonEmptyString(data.createdAt, 1, 64) &&
+        isOptionalString(data, 'stage', 64) &&
+        isOptionalString(data, 'matchId', 160) &&
+        isOptionalString(data, 'matchLabel', 200) &&
+        isOptionalString(data, 'caption', 500) &&
+        isOptionalString(data, 'credit', 160);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -243,6 +286,16 @@ service cloud.firestore {
         allow update: if isLafpeAdmin() &&
           isValidMatch(request.resource.data, championshipId, matchId) &&
           areImmutableFieldsUnchanged(['id', 'championshipId']);
+        allow delete: if isLafpeAdmin();
+      }
+
+      match /gallery/{photoId} {
+        allow read: if true;
+        allow create: if isLafpeAdmin() &&
+          isValidGalleryPhoto(request.resource.data, championshipId, photoId);
+        allow update: if isLafpeAdmin() &&
+          isValidGalleryPhoto(request.resource.data, championshipId, photoId) &&
+          areImmutableFieldsUnchanged(['id', 'championshipId', 'createdAt']);
         allow delete: if isLafpeAdmin();
       }
     }

@@ -169,6 +169,20 @@ export interface MatchPhoto {
   createdAt: string
 }
 
+export interface GalleryPhoto {
+  id: string
+  championshipId: string
+  roundKey: string
+  roundLabel: string
+  stage?: MatchStage | 'general'
+  matchId?: string
+  matchLabel?: string
+  url: string
+  caption?: string
+  credit?: string
+  createdAt: string
+}
+
 export interface Match {
   id: string
   championshipId: string

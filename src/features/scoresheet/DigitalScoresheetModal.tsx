@@ -4,6 +4,8 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  FileDown,
+  Loader2,
   MapPin,
   Minus,
   Plus,
@@ -568,8 +570,9 @@ function TeamRosterPanel({
 }
 
 export function DigitalScoresheetModal({ matchId, onClose }: DigitalScoresheetModalProps) {
-  const { activeDataset } = useChampionship()
+  const { activeDataset, notify } = useChampionship()
   const { isAdmin } = useAuth()
+  const [exportingPublicPdf, setExportingPublicPdf] = useState(false)
 
   const match = useMemo(
     () => (matchId ? activeDataset.matches.find((m) => m.id === matchId) ?? null : null),
@@ -581,11 +584,40 @@ export function DigitalScoresheetModal({ matchId, onClose }: DigitalScoresheetMo
   if (!matchId || !match || typeof document === 'undefined') return null
 
   if (isFirebaseConfigured && !isAdmin) {
+    const teamMap = buildTeamMap(activeDataset.teams)
+    const homeTeam = match.homeTeamId ? teamMap.get(match.homeTeamId) ?? null : null
+    const awayTeam = match.awayTeamId ? teamMap.get(match.awayTeamId) ?? null : null
+    const canDownloadPdf = Boolean(homeTeam && awayTeam)
+
+    const handleDownloadPublicPdf = async () => {
+      if (!homeTeam || !awayTeam || exportingPublicPdf) return
+      setExportingPublicPdf(true)
+      try {
+        const { exportScoresheetPdf } = await import('../../utils/scoresheetPdf')
+        const disciplineRows = computeDiscipline(activeDataset)
+        const disciplineMap = new Map(disciplineRows.map((r) => [r.athlete.id, r]))
+        const fileName = await exportScoresheetPdf({
+          championship: activeDataset.championship,
+          match,
+          homeTeam,
+          awayTeam,
+          homeAthletes: activeDataset.athletes.filter((a) => a.teamId === homeTeam.id),
+          awayAthletes: activeDataset.athletes.filter((a) => a.teamId === awayTeam.id),
+          disciplineMap,
+        })
+        notify(`Súmula exportada: ${fileName}`)
+      } catch {
+        notify('Não foi possível gerar o PDF da súmula.', 'error')
+      } finally {
+        setExportingPublicPdf(false)
+      }
+    }
+
     return createPortal(
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Login obrigatório para Súmula Digital"
+        aria-label="Súmula Digital — Acesso e Download em PDF"
         className="fixed inset-0 z-50 flex items-end justify-center bg-pitch-950/75 p-0 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
         onClick={onClose}
       >
@@ -596,11 +628,42 @@ export function DigitalScoresheetModal({ matchId, onClose }: DigitalScoresheetMo
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar login da súmula"
-            className="absolute top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+            aria-label="Fechar janela da súmula"
+            className="absolute top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
+
+          {canDownloadPdf && homeTeam && awayTeam && (
+            <div className="border-b border-border bg-card px-5 py-4 pr-14">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-gold-800">
+                Súmula Oficial em PDF
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-ink">
+                {homeTeam.name}{' '}
+                <span className="font-score text-gold-800">
+                  {match.homeScore !== null && match.awayScore !== null
+                    ? `${match.homeScore} × ${match.awayScore}`
+                    : '×'}
+                </span>{' '}
+                {awayTeam.name}
+              </p>
+              <button
+                type="button"
+                disabled={exportingPublicPdf}
+                onClick={() => void handleDownloadPublicPdf()}
+                className="ui-press mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-pitch-950 px-4 text-xs font-bold text-white hover:bg-pitch-800 dark:bg-gold-500 dark:text-pitch-950 disabled:opacity-60 cursor-pointer"
+              >
+                {exportingPublicPdf ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileDown className="h-4 w-4" />
+                )}
+                {exportingPublicPdf ? 'Gerando PDF...' : 'Baixar Súmula em PDF (A4)'}
+              </button>
+            </div>
+          )}
+
           <AdminLoginGate context="scoresheet" compact onBackToPublic={onClose}>
             <div />
           </AdminLoginGate>
@@ -622,7 +685,8 @@ interface DigitalScoresheetDialogProps {
 }
 
 function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProps) {
-  const { activeDataset, addAthlete, saveScoresheet } = useChampionship()
+  const { activeDataset, addAthlete, saveScoresheet, notify } = useChampionship()
+  const [exportingPdf, setExportingPdf] = useState(false)
 
   const teamMap = useMemo(() => buildTeamMap(activeDataset.teams), [activeDataset.teams])
   const disciplineMap = useMemo(() => {
@@ -898,6 +962,39 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
     })
   }
 
+  const handleExportPdf = async () => {
+    if (exportingPdf) return
+    setExportingPdf(true)
+    try {
+      const { exportScoresheetPdf } = await import('../../utils/scoresheetPdf')
+      const validPenalties =
+        needsPenalties && parsedHomePen !== null && parsedAwayPen !== null
+      const fileName = await exportScoresheetPdf({
+        championship: activeDataset.championship,
+        match,
+        homeTeam,
+        awayTeam,
+        homeAthletes,
+        awayAthletes,
+        disciplineMap,
+        draftOverride: {
+          homeScore,
+          awayScore,
+          homePenalties: validPenalties ? parsedHomePen : null,
+          awayPenalties: validPenalties ? parsedAwayPen : null,
+          status,
+          events,
+          notes: notes.trim() || undefined,
+        },
+      })
+      notify(`Súmula exportada: ${fileName}`)
+    } catch {
+      notify('Não foi possível gerar o PDF da súmula.', 'error')
+    } finally {
+      setExportingPdf(false)
+    }
+  }
+
   const handleSave = (targetStatus: MatchStatus) => {
     const validPenalties =
       needsPenalties && parsedHomePen !== null && parsedAwayPen !== null
@@ -966,14 +1063,32 @@ function DigitalScoresheetDialog({ match, onClose }: DigitalScoresheetDialogProp
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar súmula"
-            className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={() => void handleExportPdf()}
+              aria-label="Baixar súmula em PDF"
+              title="Baixar súmula preenchida em PDF (A4)"
+              className="ui-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-gold-500/50 bg-gold-500/15 px-2.5 text-xs font-extrabold text-gold-400 hover:bg-gold-500 hover:text-pitch-950 disabled:opacity-60 cursor-pointer sm:px-3"
+            >
+              {exportingPdf ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="h-4 w-4" />
+              )}
+              <span>{exportingPdf ? 'Gerando...' : 'Baixar PDF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar súmula"
+              className="ui-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </header>
 
         {/* SCROLLABLE BODY — Scoreboard + Status + Penalties scroll cleanly with the roster */}
