@@ -18,6 +18,7 @@ import { FilterChipRail, type FilterChipOption } from '../../components/ui/Filte
 import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
 import { useModalScrollLock } from '../../hooks/useModalScrollLock'
+import { isFirebaseConfigured } from '../../services/firebase'
 import {
   addGalleryPhotoFirestore,
   fetchGalleryRoundFromFirestore,
@@ -86,8 +87,11 @@ export function MatchPhotosGalleryView({
   teamMap,
   onOpenMatchPhotos,
 }: MatchPhotosGalleryViewProps) {
-  const { isAdmin } = useAuth()
+  const { user, isAdmin, loading: authLoading, checkingAdmin, adminStatus } = useAuth()
   const { removeMatchPhoto, notify } = useChampionship()
+  const canManagePhotos = Boolean(
+    isAdmin && (!isFirebaseConfigured || (user && !authLoading && !checkingAdmin && adminStatus === 'granted')),
+  )
 
   // Build ordered round list from the championship's actual matches + standard stages + Geral
   const rounds = useMemo<RoundOption[]>(() => {
@@ -316,6 +320,10 @@ export function MatchPhotosGalleryView({
   }
 
   const handleFileUpload = async (files: FileList | null) => {
+    if (!canManagePhotos) {
+      notify('Acesso negado: apenas administradores autenticados podem enviar fotos.', 'error')
+      return
+    }
     if (!files || files.length === 0) return
     setUploading(true)
     let uploadedCount = 0
@@ -349,6 +357,10 @@ export function MatchPhotosGalleryView({
 
   const handleUrlSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!canManagePhotos) {
+      notify('Acesso negado: apenas administradores autenticados podem publicar links.', 'error')
+      return
+    }
     const clean = urlDraft.trim()
     if (!/^https?:\/\/.+/i.test(clean)) {
       notify('Informe um link válido começando com https://', 'error')
@@ -374,6 +386,10 @@ export function MatchPhotosGalleryView({
   }
 
   const handleDeletePhoto = async (photo: DisplayPhoto) => {
+    if (!canManagePhotos) {
+      notify('Acesso negado: apenas administradores autenticados podem excluir fotos.', 'error')
+      return
+    }
     if (photo.source === 'legacy_match' && photo.matchId) {
       removeMatchPhoto(dataset.championship.id, photo.matchId, photo.id)
       return
@@ -420,7 +436,7 @@ export function MatchPhotosGalleryView({
               <RefreshCw className={`h-4 w-4 ${loadingRound ? 'animate-spin text-gold-500' : ''}`} />
             </button>
 
-            {isAdmin && (
+            {canManagePhotos && (
               <button
                 type="button"
                 onClick={() => setShowUploadBox((prev) => !prev)}
@@ -450,7 +466,7 @@ export function MatchPhotosGalleryView({
         </div>
 
         {/* Admin Multi-Photo Upload Box for Selected Round */}
-        {isAdmin && showUploadBox && (
+        {canManagePhotos && showUploadBox && (
           <div className="mt-4 space-y-3 rounded-xl border border-border bg-surface p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-extrabold text-ink">
@@ -586,7 +602,7 @@ export function MatchPhotosGalleryView({
               Nenhuma foto publicada em {activeRound.label} ainda
             </h4>
             <p className="mx-auto mt-1 max-w-md text-xs text-ink-muted">
-              {isAdmin
+              {canManagePhotos
                 ? `Clique em "Enviar em ${activeRound.label}" acima para subir uma ou várias fotos desta rodada.`
                 : 'Escolha outra rodada acima ou volte em breve para conferir os registros oficiais da LAFPE.'}
             </p>
@@ -634,7 +650,7 @@ export function MatchPhotosGalleryView({
                   </div>
                 )}
 
-                {isAdmin && (
+                {canManagePhotos && (
                   <button
                     type="button"
                     onClick={() => void handleDeletePhoto(photo)}
@@ -679,7 +695,7 @@ export function MatchPhotosGalleryView({
             className="fixed inset-0 z-60 flex flex-col items-center justify-center bg-black/94 p-4"
           >
             <div className="absolute top-4 right-4 flex items-center gap-2">
-              {isAdmin && (
+              {canManagePhotos && (
                 <button
                   type="button"
                   onClick={(e) => {

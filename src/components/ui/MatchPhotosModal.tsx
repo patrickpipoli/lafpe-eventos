@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
 import { useModalScrollLock } from '../../hooks/useModalScrollLock'
+import { isFirebaseConfigured } from '../../services/firebase'
 import type { Match, Team } from '../../types/domain'
 import { processMatchPhotoFile } from '../../utils/imageUpload'
 import { formatMatchDayLabel } from '../../utils/tournamentEngine'
@@ -33,8 +34,11 @@ export function MatchPhotosModal({
   awayTeam,
   onClose,
 }: MatchPhotosModalProps) {
-  const { isAdmin } = useAuth()
+  const { user, isAdmin, loading: authLoading, checkingAdmin, adminStatus } = useAuth()
   const { addMatchPhoto, removeMatchPhoto, notify } = useChampionship()
+  const canManagePhotos = Boolean(
+    isAdmin && (!isFirebaseConfigured || (user && !authLoading && !checkingAdmin && adminStatus === 'granted')),
+  )
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
   const [showAddForm, setShowAddForm] = useState(false)
   const [urlDraft, setUrlDraft] = useState('')
@@ -81,6 +85,10 @@ export function MatchPhotosModal({
   const hasScore = match.homeScore !== null && match.awayScore !== null
 
   const handleFileUpload = async (files: FileList | null) => {
+    if (!canManagePhotos) {
+      notify('Acesso negado: apenas administradores autenticados podem enviar fotos.', 'error')
+      return
+    }
     if (!files || files.length === 0) return
     setUploading(true)
     try {
@@ -108,6 +116,10 @@ export function MatchPhotosModal({
 
   const handleAddExternalUrl = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!canManagePhotos) {
+      notify('Acesso negado: apenas administradores autenticados podem publicar links.', 'error')
+      return
+    }
     const clean = urlDraft.trim()
     if (!/^https?:\/\/.+/i.test(clean)) {
       notify('Informe um link válido começando com https://', 'error')
@@ -179,7 +191,7 @@ export function MatchPhotosModal({
 
         {/* Scrollable body */}
         <div className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5">
-          {isAdmin && (
+          {canManagePhotos && (
             <div className="rounded-2xl border border-border bg-surface p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -276,7 +288,7 @@ export function MatchPhotosModal({
                 Nenhuma foto publicada para esta partida ainda.
               </p>
               <p className="mt-1 text-xs text-ink-muted">
-                {isAdmin
+                {canManagePhotos
                   ? 'Clique em "Adicionar foto" acima para publicar registros deste jogo.'
                   : 'Assim que a organização publicar os registros desta partida, eles aparecerão aqui.'}
               </p>
@@ -314,7 +326,7 @@ export function MatchPhotosModal({
                       )}
                     </div>
                   )}
-                  {isAdmin && (
+                  {canManagePhotos && (
                     <button
                       type="button"
                       onClick={() => removeMatchPhoto(match.championshipId, match.id, photo.id)}

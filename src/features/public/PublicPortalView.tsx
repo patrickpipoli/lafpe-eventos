@@ -19,6 +19,7 @@ import { MatchPhotosModal } from '../../components/ui/MatchPhotosModal'
 import { TeamBadge } from '../../components/ui/TeamBadge'
 import { useAuth } from '../../context/AuthContext'
 import { useChampionship } from '../../context/ChampionshipContext'
+import { isFirebaseConfigured } from '../../services/firebase'
 import type { ComputedDisciplineRow, Match, Team } from '../../types/domain'
 import { resolveChampionshipLogo } from '../../utils/championshipTheme'
 import {
@@ -87,7 +88,10 @@ export function PublicPortalView({
   onNavigateAdmin,
 }: PublicPortalViewProps) {
   const { datasets, activeDataset, activeChampionshipId, selectChampionship } = useChampionship()
-  const { isAdmin } = useAuth()
+  const { user, isAdmin, loading: authLoading, checkingAdmin, adminStatus } = useAuth()
+  const canManagePhotos = Boolean(
+    isAdmin && (!isFirebaseConfigured || (user && !authLoading && !checkingAdmin && adminStatus === 'granted')),
+  )
   const { championship, teams, matches } = activeDataset
 
   const [activeTab, setActiveTab] = useState<PortalTab>('overview')
@@ -654,7 +658,7 @@ export function PublicPortalView({
                       onOpenScoresheet={onOpenScoresheet}
                       onShareMatch={onShareMatch}
                       onOpenPhotos={(matchId) => setPhotosMatchId(matchId)}
-                      showPhotoActionWhenEmpty={isAdmin}
+                      showPhotoActionWhenEmpty={canManagePhotos}
                       onSelectTeam={setSelectedTeam}
                     />
                   )
@@ -810,7 +814,7 @@ export function PublicPortalView({
           onOpenScoresheet={onOpenScoresheet}
           onShareMatch={onShareMatch}
           onOpenPhotos={(matchId) => setPhotosMatchId(matchId)}
-          showPhotoActionWhenEmpty={isAdmin}
+          showPhotoActionWhenEmpty={canManagePhotos}
           onSelectTeam={setSelectedTeam}
         />
       )}

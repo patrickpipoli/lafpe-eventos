@@ -1308,6 +1308,14 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       matchId: string,
       input: { url: string; caption?: string; credit?: string },
     ): MatchPhoto | null => {
+      if (!isAdmin || (isFirebaseConfigured && !user)) {
+        notify(
+          'Acesso negado: apenas administradores autenticados podem enviar fotos.',
+          'error',
+        )
+        return null
+      }
+
       const cleanUrl = input.url.trim()
       if (!cleanUrl) return null
 
@@ -1355,11 +1363,19 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
       notify('Foto adicionada à partida com sucesso.')
       return newPhoto
     },
-    [isAdmin, mutateDataset, notify],
+    [isAdmin, mutateDataset, notify, user],
   )
 
   const removeMatchPhoto = useCallback(
     (championshipId: string, matchId: string, photoId: string) => {
+      if (!isAdmin || (isFirebaseConfigured && !user)) {
+        notify(
+          'Acesso negado: apenas administradores autenticados podem excluir fotos.',
+          'error',
+        )
+        return
+      }
+
       const current = datasetsRef.current.find((d) => d.championship.id === championshipId)
       const targetMatch = current?.matches.find((m) => m.id === matchId)
       if (!current || !targetMatch) return
@@ -1385,7 +1401,7 @@ export function ChampionshipProvider({ children }: { children: ReactNode }) {
 
       notify('Foto removida da partida.', 'info')
     },
-    [isAdmin, mutateDataset, notify],
+    [isAdmin, mutateDataset, notify, user],
   )
 
   const updateChampionshipRegulation = useCallback(

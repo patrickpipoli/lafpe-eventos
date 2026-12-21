@@ -599,8 +599,13 @@ export async function fetchGalleryRoundFromFirestore(
 }
 
 export async function addGalleryPhotoFirestore(photo: GalleryPhoto): Promise<void> {
-  const { db } = getFirebaseServices()
-  if (isFirebaseConfigured && db) {
+  const { db, auth } = getFirebaseServices()
+  if (isFirebaseConfigured) {
+    if (!db || !auth?.currentUser) {
+      throw new Error(
+        'Acesso negado: faça login como administrador autorizado para publicar fotos.',
+      )
+    }
     await setDoc(
       doc(db, 'championships', photo.championshipId, 'gallery', photo.id),
       sanitizeGalleryPhotoForFirestore(photo),
@@ -619,8 +624,13 @@ export async function removeGalleryPhotoFirestore(
   roundKey: string,
   photoId: string,
 ): Promise<void> {
-  const { db } = getFirebaseServices()
-  if (isFirebaseConfigured && db) {
+  const { db, auth } = getFirebaseServices()
+  if (isFirebaseConfigured) {
+    if (!db || !auth?.currentUser) {
+      throw new Error(
+        'Acesso negado: faça login como administrador autorizado para excluir fotos.',
+      )
+    }
     await deleteDoc(doc(db, 'championships', championshipId, 'gallery', photoId))
   }
   const key = galleryCacheKey(championshipId, roundKey)
